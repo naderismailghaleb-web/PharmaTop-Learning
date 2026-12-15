@@ -26,7 +26,7 @@ async function retrieve(q,lang){
  catch{return []}
 }
 export class Quota extends DurableObject {
- constructor(ctx,env){super(ctx,env);this.ctx=ctx;this.env=env;}
+ constructor(ctx,env){super(ctx,env);}
  async fetch(){
   const limit=Math.min(25,Math.max(1,Number(this.env.DAILY_LIMIT)||25));
   const now=Date.now(),day=new Date(now).toISOString().slice(0,10);

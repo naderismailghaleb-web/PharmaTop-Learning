@@ -25,6 +25,7 @@ jobs:
           node --check app/src/main/assets/app.js
           node --check server/worker.mjs
           node tests/engine.test.cjs
+          node tests/server.test.cjs
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
