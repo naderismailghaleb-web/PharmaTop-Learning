@@ -1,0 +1,279 @@
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -6,8 +6,8 @@
+         applicationId 'co.pharmatop.learning'
+         minSdk 24
+         targetSdk 36
+-        versionCode 86
+-        versionName '1.1.6'
++        versionCode 87
++        versionName '1.1.7'
+     }
+     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+ }
+--- a/app/src/main/assets/account.js
++++ b/app/src/main/assets/account.js
+@@ -14,14 +14,16 @@
+ function send(action,params={}){if(pending)return;if(window.ptAccountCommand(action,params)){busy(true);note('جارٍ تنفيذ العملية…');return true;}return false;}
+ window.ptSaveAvatar=params=>send('avatar',params);
+ window.ptRefreshAccount=()=>send('refresh');
+-window.ptAccountEvent=function(raw){let m;try{m=JSON.parse(raw)}catch(e){return}if(m.type==='nameSaved'||(m.type==='error'&&m.action==='displayName')){window.ptNameEvent?.(m);return;}if(m.type==='arena'||(m.type==='error'&&['arena','arenaJoin','arenaLeave'].includes(m.action))){if(window.ptArenaEvent)window.ptArenaEvent(m);return;}if(m.type==='offlineSync'||m.type==='offlineSyncError'){if(window.ptOfflineSyncEvent)window.ptOfflineSyncEvent(m);return;}if(m.type==='progress'){if(m.uid===window.ptAccountUid)syncProgress(m.progress,m.mastered);return;}if(m.type==='grade'||m.type==='gradeError'){window.ptGradeEvent(m);return;}if(m.type==='inbox'||(m.type==='error'&&m.action==='inbox')){if(window.ptInboxEvent)window.ptInboxEvent(m);return;}if(m.type==='hearts'||(m.type==='error'&&m.action==='hearts')){window.ptHeartsEvent(m);return;}busy(false);if(m.type==='avatarSaved'||(m.type==='error'&&m.action==='avatar')){if(window.ptAvatarEvent)window.ptAvatarEvent(m);note(m.note||'تم تحديث الشخصية.');return;}if(m.type==='passwordSaved'){closePassword();note(m.note||'تم حفظ كلمة المرور.');return;}if(m.type==='message'||m.type==='error'){if(m.type==='error'&&['refresh','login','logout'].includes(m.action)&&!cachedAccount){window.ptInvalidateHearts();window.ptLearningAccount(null,null,null);window.ptAccountUid=null;if(window.ptInboxAccountChanged)window.ptInboxAccountChanged();if(window.ptRxAccount)window.ptRxAccount(null);window.ptSettingsAccount?.({signedIn:false});if(window.ptAvatarAccount)window.ptAvatarAccount({signedIn:false});if(window.ptNameAccount)window.ptNameAccount({signedIn:false});if(window.ptArenaAccount)window.ptArenaAccount({signedIn:false});}note(m.note||'تعذر تنفيذ العملية');return}if(m.type!=='state')return;
++window.ptAccountEvent=function(raw){let m;try{m=JSON.parse(raw)}catch(e){return}if(m.type==='nameSaved'||(m.type==='error'&&m.action==='displayName')){window.ptNameEvent?.(m);return;}if(m.type==='arena'||(m.type==='error'&&['arena','arenaJoin','arenaLeave'].includes(m.action))){if(window.ptArenaEvent)window.ptArenaEvent(m);return;}if(m.type==='offlineSync'||m.type==='offlineSyncError'){if(window.ptOfflineSyncEvent)window.ptOfflineSyncEvent(m);return;}if(m.type==='progress'){if(m.uid&&m.uid===window.ptAccountUid)syncProgress(m.progress,m.mastered,m.uid);return;}if(m.type==='grade'||m.type==='gradeError'){window.ptGradeEvent(m);return;}if(m.type==='inbox'||(m.type==='error'&&m.action==='inbox')){if(window.ptInboxEvent)window.ptInboxEvent(m);return;}if(m.type==='hearts'||(m.type==='error'&&m.action==='hearts')){window.ptHeartsEvent(m);return;}busy(false);if(m.type==='avatarSaved'||(m.type==='error'&&m.action==='avatar')){if(window.ptAvatarEvent)window.ptAvatarEvent(m);note(m.note||'تم تحديث الشخصية.');return;}if(m.type==='passwordSaved'){closePassword();note(m.note||'تم حفظ كلمة المرور.');return;}if(m.type==='message'||m.type==='error'){if(m.type==='error'&&['refresh','login','logout'].includes(m.action)&&!cachedAccount){window.ptInvalidateHearts();window.ptLearningAccount(null,null,null);window.ptAccountUid=null;if(window.ptInboxAccountChanged)window.ptInboxAccountChanged();if(window.ptRxAccount)window.ptRxAccount(null);window.ptSettingsAccount?.({signedIn:false});if(window.ptAvatarAccount)window.ptAvatarAccount({signedIn:false});if(window.ptNameAccount)window.ptNameAccount({signedIn:false});if(window.ptArenaAccount)window.ptArenaAccount({signedIn:false});}note(m.note||'تعذر تنفيذ العملية');return}if(m.type!=='state')return;
+ signed=!!m.signedIn;cachedAccount=!!m.cached;passwordEnabled=false;passwordOpen=false;el('guestAuth').hidden=signed;el('memberAuth').hidden=!signed;note(m.note||(signed?'الحساب متصل':'سجّل الدخول أو أنشئ حساباً باستخدام Google.'));
+ el('loginPassword').value='';el('newPassword').value='';el('confirmPassword').value='';
+ if(signed){const enabled=m.plan==='free'||m.plan==='plus';el('memberEmail').textContent=m.email||'';el('memberPlan').textContent=m.plan==='blocked'?'الحساب موقوف. تواصل مع الإدارة.':m.plan==='registration_required'?'أكمل بياناتك أولاً.':m.plan==='plus'?'اشتراك Plus — غير محدود':'اشتراك Free';el('profileForm').hidden=m.plan!=='registration_required';passwordEnabled=enabled&&!cachedAccount;el('memberProgress').hidden=!enabled;el('profileName').value=m.name||'';el('profilePhone').value=m.phone||'';const p=m.progress||{};el('cloudProgress').textContent=`إجمالي ${p.xp||0} XP · اليوم ${p.today_xp||0} XP · المستوى ${p.level||1} · الاستمرارية ${p.streak||0} أيام`;}
+-window.ptHeartsAccount(signed&&['free','plus'].includes(m.plan),m.hearts,m.uid,m.heartCachedAt,!!m.cached||!!m.heartStale);
++const nextUid=signed&&['free','plus'].includes(m.plan)&&typeof m.uid==='string'&&m.uid?m.uid:null;
++window.ptAccountUid=nextUid;
++window.ptHeartsAccount(!!nextUid,nextUid?m.hearts:null,nextUid,m.heartCachedAt,!!m.cached||!!m.heartStale);
+ passwordUI();
+ if(signed&&m.plan==='registration_required'&&typeof show==='function'&&(/تم تسجيل الدخول|تم حفظ الملف الشخصي/.test(m.note||'')))show('account');
+-window.ptAccountUid=signed&&(m.plan==='free'||m.plan==='plus')?m.uid:null;window.ptLearningAccount(window.ptAccountUid,m.progress,m.mastered);window.ptSettingsAccount?.(m);if(window.ptAvatarAccount)window.ptAvatarAccount(m);if(window.ptNameAccount)window.ptNameAccount(m);if(window.ptArenaAccount)window.ptArenaAccount(m);if(window.ptPaintPendingSync)window.ptPaintPendingSync();if(!cachedAccount&&window.ptSyncPending)window.ptSyncPending();if(window.ptRxAccount)window.ptRxAccount(m);if(window.ptInboxAccountChanged)window.ptInboxAccountChanged();if(!cachedAccount&&window.ptRefreshInbox)window.ptRefreshInbox(false);};
++window.ptLearningAccount(nextUid,nextUid?m.progress:null,nextUid?m.mastered:null);window.ptSettingsAccount?.(m);if(window.ptAvatarAccount)window.ptAvatarAccount(m);if(window.ptNameAccount)window.ptNameAccount(m);if(window.ptArenaAccount)window.ptArenaAccount(m);if(window.ptPaintPendingSync)window.ptPaintPendingSync();if(!cachedAccount&&window.ptSyncPending)window.ptSyncPending();if(window.ptRxAccount)window.ptRxAccount(m);if(window.ptInboxAccountChanged)window.ptInboxAccountChanged();if(!cachedAccount&&window.ptRefreshInbox)window.ptRefreshInbox(false);};
+ el('googleLogin').onclick=()=>send('google');el('emailLogin').onclick=()=>{const email=el('loginEmail').value.trim(),password=el('loginPassword').value;if(!email||!password){note('أدخل البريد وكلمة المرور.');return}send('login',{email,password});el('loginPassword').value=''};
+ el('saveProfile').onclick=()=>{const name=el('profileName').value.trim(),phone=el('profilePhone').value.trim();if(name.length<2||phone.length<5){note('أدخل الاسم ورقم الواتساب الصحيح.');return}send('profile',{name,phone})};
+ el('openPassword').onclick=()=>{if(!passwordEnabled||pending)return;passwordOpen=true;passwordUI();};
+--- a/app/src/main/assets/app.js
++++ b/app/src/main/assets/app.js
+@@ -23,10 +23,10 @@
+ function resumeIndex(t){const j=lessonIndex(t,journey().paths[t.id]);return j>=0&&unlocked(t,j)&&window.ptOffline.active?.(t.lessons[j].id)?j:Math.min(frontier(t),t.lessons.length-1);}
+ function focusJourney(){if(!track||screen!=='track'||!trailEntries.length)return;const j=resumeIndex(track);const n=trailEntries.findIndex(e=>e.j===j);if(n<0)return;const top=( $('nodes').getBoundingClientRect?.().top||0)+(window.scrollY||0);window.scrollTo(0,Math.max(0,top+n*TRAIL_ROW-100));renderTrail(true);}
+ 
+-function stats(){const pending=learningUid?(window.ptOffline.pendingXP?.(done)||0):0;const official=Number(cloudProgress?.xp)||0;$('xp').textContent=learningUid?(official+pending):'—';if($('xpLocalNote'))$('xpLocalNote').textContent=pending?`+${pending} محليًا بانتظار الاعتماد`:'نقاط الخبرة XP';$('completed').textContent=cloudProgress?cloudProgress.level??1:'—';$('streak').textContent=cloudProgress?`${cloudProgress.streak||0} أيام`:'—';}
++function stats(){const pending=learningUid&&window.ptOffline.owner?.()===learningUid?(window.ptOffline.pendingXP?.(done,learningUid)||0):0;const official=Number(cloudProgress?.xp)||0;$('xp').textContent=learningUid?(official+pending):'—';if($('xpLocalNote'))$('xpLocalNote').textContent=pending?`+${pending} محليًا بانتظار الاعتماد`:'نقاط الخبرة XP';$('completed').textContent=cloudProgress?cloudProgress.level??1:'—';$('streak').textContent=cloudProgress?`${cloudProgress.streak||0} أيام`:'—';}
+ window.ptPaintLocalXP=stats;
+-function syncProgress(p,mastered){if(p&&typeof p==='object'){cloudProgress=p; $('cloudProgress').textContent=`إجمالي ${p.xp||0} XP · اليوم ${p.today_xp||0} XP · المستوى ${p.level||1} · الاستمرارية ${p.streak||0} أيام`;}if(Array.isArray(mastered)){frontierCache=new WeakMap();done={};const masteredIds=new Set(mastered);for(const t of [...tracks,...ptChallengeHub.views])for(const l of t.lessons)if(masteredIds.has(l.id))done[l.id]=true;progressReady=true;}stats();if(screen==='path'||screen==='clinicalsections')drawTracks();if(screen==='track'&&track)drawNodes();if(screen==='achievements')updateAchievements();}
+-window.ptLearningAccount=(uid,p,mastered)=>{const accountChanged=uid!==learningUid;if(accountChanged){window.ptPharmyFeedback?.resetStreak?.();localTraining=false;learningUid=uid;frontierCache=new WeakMap();trailPositions.clear();done={};cloudProgress=null;progressReady=false;request=null;retryPayload=null;beginPayload=null;attemptId=null;lesson=null;result=null;awaitNext=false;if(['lesson','finish'].includes(screen))home();}if(uid){syncProgress(p,mastered);if(accountChanged&&screen==='track'&&track){rememberJourney(track);focusJourney();const j=resumeIndex(track);if(j>=0&&window.ptOffline.active?.(track.lessons[j].id))start(track.lessons[j]);}}else {stats();if(screen==='path'||screen==='clinicalsections')drawTracks();if(screen==='track'&&track)drawNodes();if(screen==='achievements')updateAchievements();}};
++function syncProgress(p,mastered,uid=learningUid){if(!uid||uid!==learningUid||uid!==window.ptAccountUid)return;if(p&&typeof p==='object'){cloudProgress=p; $('cloudProgress').textContent=`إجمالي ${p.xp||0} XP · اليوم ${p.today_xp||0} XP · المستوى ${p.level||1} · الاستمرارية ${p.streak||0} أيام`;}if(Array.isArray(mastered)){frontierCache=new WeakMap();done={};const masteredIds=new Set(mastered);for(const t of [...tracks,...ptChallengeHub.views])for(const l of t.lessons)if(masteredIds.has(l.id))done[l.id]=true;progressReady=true;}stats();if(screen==='path'||screen==='clinicalsections')drawTracks();if(screen==='track'&&track)drawNodes();if(screen==='achievements')updateAchievements();}
++window.ptLearningAccount=(uid,p,mastered)=>{const accountChanged=uid!==learningUid;if(accountChanged){window.ptPharmyFeedback?.resetStreak?.();localTraining=false;learningUid=uid;frontierCache=new WeakMap();trailPositions.clear();done={};cloudProgress=null;$('cloudProgress').textContent='—';progressReady=false;request=null;retryPayload=null;beginPayload=null;attemptId=null;lesson=null;result=null;awaitNext=false;if(['lesson','finish'].includes(screen))home();}if(uid){syncProgress(p,mastered);if(accountChanged&&screen==='track'&&track){rememberJourney(track);focusJourney();const j=resumeIndex(track);if(j>=0&&window.ptOffline.active?.(track.lessons[j].id))start(track.lessons[j]);}}else {stats();if(screen==='path'||screen==='clinicalsections')drawTracks();if(screen==='track'&&track)drawNodes();if(screen==='achievements')updateAchievements();}};
+ function drawTracks(){$('tracks').replaceChildren();for(const t of ptChallengeHub.views){let n=frontier(t);const b=button('', 'trackCard',()=>openTrack(t));const ico=document.createElement('span');ico.className='trackIcon';ico.textContent=t.icon;const text=document.createElement('div');const title=document.createElement('strong');title.textContent=t.name;const sub=document.createElement('small');sub.textContent=t.en+' · '+(n?'تابع رحلتك':'ابدأ التحدي');text.append(title,sub);b.append(ico,text);$('tracks').append(b)}}
+ function drawLegacy(){$('legacyCount').textContent=ptCoursesChallengeTrack.lessons.length?'':'لا تتوفر تحديات حاليًا';$('coursesPlay').disabled=!ptCoursesChallengeTrack.lessons.length;}
+ function openLegacy(){drawLegacy();show('legacybank');}
+@@ -69,7 +69,7 @@
+ }
+ function openTrack(t){if(request)return;t=ptChallengeHub.resolve(t);if(t.legacy){openLegacy();return;}if(track!==t||!['track','lesson','finish'].includes(screen)){$('caseSearch').value='';$('caseCategory').replaceChildren();const choices=t.pharmyChallenge?[['','جميع الأقسام'],...ptChallengeHub.views.map(v=>[v.id,v.name])]:[['',t.id==='sple-training'?'جميع المحاور':'جميع التحديات'],...Array.from(new Set(t.lessons.map(l=>l.category).filter(Boolean)),cat=>[cat,cat])];for(const [value,label] of choices){const o=document.createElement('option');o.value=value;o.textContent=label;$('caseCategory').append(o);}$('caseCategory').value='';}const returning=track===t&&['lesson','finish'].includes(screen);track=t;show('track');drawNodes();rememberJourney(t);if(returning){if(result&&completedLesson(lesson?.id)){if($('caseSearch').value||$('caseCategory').value){$('caseSearch').value='';$('caseCategory').value='';drawNodes();}focusJourney();}else if(trailPositions.has(trailKey)){window.scrollTo(0,trailPositions.get(trailKey));renderTrail(true);}}else {focusJourney();const j=resumeIndex(t);if(j>=0&&window.ptOffline.active?.(t.lessons[j].id))start(t.lessons[j]);}}
+ $('playChallenge').onclick=()=>{if(!track||request)return;const selected=selectChallenge(track,filteredEntries(track));if(selected)start(selected);};$('caseRandom').onclick=$('playChallenge').onclick;$('caseSearch').oninput=$('caseCategory').onchange=()=>{if(track)drawNodes();};
+-function sendGrade(action,payload){if(request)return false;const requestId=uuid();request={action,requestId,payload};if(!window.ptAccountCommand(action,{...payload,requestId})){request=null;feedback='تعذر الاتصال بالتطبيق. حاول مجدداً.';feedbackKind='error';return false}return true;}
++function sendGrade(action,payload){if(request||!learningUid)return false;const requestId=uuid();request={action,requestId,payload,uid:learningUid};if(!window.ptAccountCommand(action,{...payload,requestId,uid:learningUid})){request=null;feedback='تعذر الاتصال بالتطبيق. حاول مجدداً.';feedbackKind='error';return false}return true;}
+ function setMessage(msg,kind='error'){feedback=window.ptDisplayText?window.ptDisplayText(msg):msg;feedbackKind=kind;}
+ function resetQuestion(){window.ptPharmyFeedback?.clear();window.ptPharmyFeedback?.stop();gameRecallReady=false;lastAnswerOption=null;nextQueued=false;correctOption=null;badOptions=[];awaitNext=false;feedback='';feedbackKind='';}
+ function begin(restart=false){beginPayload={lessonId:lesson.id,restart};sendGrade('gradeBegin',beginPayload);render()}
+@@ -91,9 +91,9 @@
+ function previewAnswer(payload){const item=lesson.q[payload.questionIndex];if(!item)return;const correct=payload.option===item.answer;if(correct){correctOption=payload.option;awaitNext=true;setMessage('إجابة صحيحة! '+(questionArabic&&item.whyAr?item.whyAr:item.why),'success');}else{if(!badOptions.includes(payload.option))badOptions.push(payload.option);setMessage('إجابة خاطئة. حاول مرة أخرى.','error');}}
+ function advance(){if(!awaitNext||request||retryPayload)return;nextQueued=false;if(result)finish();else{i++;resetQuestion();render();}}
+ function denied(d){resetQuestion();setMessage(d.reason==='NO_HEARTS'?'نفدت الأرواح. انتظر التجديد ثم أعد المحاولة.':d.reason==='LESSON_LOCKED'?'أتقن الدرس السابق أولاً.':'لا يمكن متابعة التدريب حالياً.','blocked');beginPayload={lessonId:lesson.id,restart:false};}
+-window.ptGradeEvent=m=>{if(!request||m.requestId!==request.requestId)return;const r=request;request=null;if(!learningUid||!lesson)return;
++window.ptGradeEvent=m=>{if(!request||m.requestId!==request.requestId||m.uid!==learningUid||request.uid!==learningUid)return;const r=request;request=null;if(!learningUid||!lesson)return;
+  if(m.type==='gradeError'){nextQueued=false;recoveryAllowed=m.status===400&&r.action==='gradeAnswer';setMessage(recoveryAllowed?'تعذر تأكيد هذه المحاولة. زامن الدرس من الخادم.':m.status===401||m.status===403?'تعذر التحقق من الحساب. أعد تسجيل الدخول ثم حاول.':'تعذر تأكيد العملية. أعد المحاولة دون خصم مكرر.');render();return;}
+- const d=m.data||{};if(d.state)window.ptHeartsEvent({type:'hearts',state:d.state});syncProgress(m.progress,m.mastered);if(d.accepted!==true){if(r.action==='gradeAnswer'){clearStored();retryPayload=null;}denied(d);render();return;}
++ const d=m.data||{};if(d.state)window.ptHeartsEvent({type:'hearts',uid:m.uid,state:d.state});syncProgress(m.progress,m.mastered,m.uid);if(d.accepted!==true){if(r.action==='gradeAnswer'){clearStored();retryPayload=null;}denied(d);render();return;}
+  recoveryAllowed=false;
+  if(r.action==='gradeBegin'){beginPayload=null;attemptId=d.attempt_id;i=d.question_index;if(!attemptId||d.total_questions!==lesson.q.length||!Number.isInteger(i)||i<0||i>=lesson.q.length){attemptId=null;setMessage('محتوى الدرس لا يطابق الخادم. حدّث التطبيق.');render();return;}resetQuestion();if(d.wrong_on_question>0)setMessage('استأنف التدريب من هذا السؤال.');render();return;}
+  clearStored();retryPayload=null;beginPayload=null;i=r.payload.questionIndex;attemptId=d.attempt_id||r.payload.attemptId;const wasQueued=nextQueued;if(d.correct!==(r.payload.option===lesson.q[i].answer)){resetQuestion();setMessage('محتوى الدرس لا يطابق الخادم. حدّث التطبيق.','blocked');render();return;}nextQueued=false;
+--- a/app/src/main/assets/hearts.js
++++ b/app/src/main/assets/hearts.js
+@@ -24,11 +24,11 @@
+  el('heartAccountNote').textContent=`${state.hearts} من ${state.max_hearts} أرواح · ${el('heartTimer').textContent}`;
+  
+ }
+-function accept(s,cachedAt=0,isStale=false){try{window.ptOffline.attach(enabled?uid:null,s,cachedAt);}catch(e){}waiting=false;state=null;stale=isStale;if(s?.plan==='plus'&&s.unlimited===true){state=s;}else if(s?.plan==='free'&&Number.isInteger(s.hearts)&&Number.isInteger(s.max_hearts)&&s.max_hearts===5&&s.hearts>=0&&s.hearts<=s.max_hearts){const duration=Date.parse(s.next_refill_at)-Date.parse(s.server_time);if(s.hearts>0&&s.next_refill_at==null){state=s;deadline=0;}else if(s.hearts===0&&Number.isFinite(duration)&&duration>=0&&duration<=43200000){state=s;deadline=now()+Math.max(0,duration-(cachedAt>0?Math.max(0,Date.now()-cachedAt):0));}}paint();}
++function accept(s,cachedAt=0,isStale=false){try{window.ptOffline.attach(enabled?uid:null,s,cachedAt,isStale);}catch(e){}waiting=false;state=null;stale=isStale;if(s?.plan==='plus'&&s.unlimited===true){state=s;}else if(s?.plan==='free'&&Number.isInteger(s.hearts)&&Number.isInteger(s.max_hearts)&&s.max_hearts===5&&s.hearts>=0&&s.hearts<=s.max_hearts){const duration=Date.parse(s.next_refill_at)-Date.parse(s.server_time);if(s.hearts>0&&s.next_refill_at==null){state=s;deadline=0;}else if(s.hearts===0&&Number.isFinite(duration)&&duration>=0&&duration<=43200000){state=s;deadline=now()+Math.max(0,duration-(cachedAt>0?Math.max(0,Date.now()-cachedAt):0));}}paint();}
+ window.ptHeartsAccount=(active,s,newUid,cachedAt,isStale)=>{if(uid!==newUid){state=null;deadline=0;previousFreeHearts=null;window.ptPharmyFeedback?.clear('heartPharmy');}uid=newUid;enabled=active;lastTry=now();if(active&&!s&&state){waiting=false;stale=true;paint();return;}accept(active?s:null,cachedAt,isStale);};
+ window.ptInvalidateHearts=()=>{window.ptOffline.attach(null);state=null;waiting=false;paint();};
+-window.ptHeartsEvent=m=>{if(!enabled||(m.uid&&m.uid!==uid))return;lastTry=now();if(m.type==='hearts'&&m.state){accept(m.state,m.heartCachedAt||0,false);}else{waiting=false;stale=true;paint();}};
+-window.ptRefreshHearts=(force=false)=>{if(!enabled||waiting||(!force&&state&&now()-lastTry<60000))return;lastTry=now();waiting=true;if(!window.ptAccountCommand('hearts'))waiting=false;paint();};
++window.ptHeartsEvent=m=>{if(!enabled||(m.type==='hearts'&&m.uid!==uid)||(m.uid&&m.uid!==uid))return;lastTry=now();if(m.type==='hearts'&&m.state){accept(m.state,m.heartCachedAt||0,false);}else{waiting=false;stale=true;paint();}};
++window.ptRefreshHearts=(force=false)=>{if(!enabled||waiting||(!force&&state&&now()-lastTry<60000))return;lastTry=now();waiting=true;if(!window.ptAccountCommand('hearts',{uid}))waiting=false;paint();};
+ window.ptPaintLocalHearts=paint;
+ el('heartRefresh').onclick=()=>window.ptRefreshHearts(true);
+ setInterval(paint,1000);
+--- a/app/src/main/assets/offline-sync.js
++++ b/app/src/main/assets/offline-sync.js
+@@ -8,14 +8,14 @@
+   function flush(force=false){
+    const uid=getUid();if(active&&active.uid!==uid)reset();
+    if(active&&clock()-active.startedAt>=90000){active=null;reason='TIMEOUT';blockedUntil=clock()+15000;}
+-   if(!uid||!journal.pending()||active||!enabled||(!force&&clock()<blockedUntil)){notify();return false;}
++   if(!uid||(journal.owner&&journal.owner()!==uid)||!journal.pending()||active||!enabled||(!force&&clock()<blockedUntil)){notify();return false;}
+    const events=journal.batch(10);if(!events.length)return false;
+    const requestId=makeId();active={uid,requestId,ids:events.map(x=>x.eventId),startedAt:clock()};
+-   try{if(!send('offlineSync',{requestId,events,lastBatch:journal.pending()===events.length})){active=null;reason='UNAVAILABLE';blockedUntil=clock()+60000;notify();return false;}}catch(e){active=null;reason='UNAVAILABLE';blockedUntil=clock()+60000;notify();return false;}notify();return true;
++   try{if(!send('offlineSync',{uid,requestId,events,lastBatch:journal.pending()===events.length})){active=null;reason='UNAVAILABLE';blockedUntil=clock()+60000;notify();return false;}}catch(e){active=null;reason='UNAVAILABLE';blockedUntil=clock()+60000;notify();return false;}notify();return true;
+   }
+   function receive(m){
+    if(!active||m.requestId!==active.requestId)return false;
+-   const sent=active;active=null;if(sent.uid!==getUid()||m.uid!==sent.uid){reason='ACCOUNT_CHANGED';notify();return false;}
++   const sent=active;active=null;if(sent.uid!==getUid()||m.uid!==sent.uid||(journal.owner&&journal.owner()!==sent.uid)){reason='ACCOUNT_CHANGED';notify();return false;}
+    if(m.type!=='offlineSync'||m.data?.accepted!==true){reason=m.data?.reason||m.code||'RETRY';blockedUntil=clock()+60000;notify();return false;}
+    const ids=m.data.acknowledged_event_ids;
+    if(!Array.isArray(ids)||!ids.length||ids.length>sent.ids.length||ids.some((x,i)=>x!==sent.ids[i])){reason='INVALID_ACK';blockedUntil=clock()+60000;notify();return false;}
+@@ -45,6 +45,7 @@
+  root.ptOfflineSyncEvent=m=>{if(client.receive(m)){if(m.data?.state)root.ptHeartsEvent({type:'hearts',uid:m.uid,state:m.data.state});if(m.data?.progress||m.data?.mastered)syncProgress(m.data.progress,m.data.mastered);if(root.ptPaintLocalHearts)root.ptPaintLocalHearts();root.ptArenaRefreshXP?.();if(client.status().pending&&navigator.onLine)setTimeout(()=>client.flush(),350);}};
+  el('pendingSyncButton').onclick=()=>client.flush(true);
+  root.addEventListener('online',()=>client.flush());document.addEventListener('visibilitychange',()=>{if(!document.hidden)client.flush();});
+- // Repaint only, not a network poll. All queued data remains local until a valid acknowledgement.
++ // Retry queued work while actually online and foregrounded; do not invent XP acknowledgements.
++ setInterval(()=>{if(navigator.onLine&&!document.hidden&&client.status().pending&&!client.status().running)client.flush();},120000);
+  setInterval(()=>paint(),1000);paint();
+ })(typeof window!=='undefined'?window:globalThis);
+--- a/app/src/main/assets/offline.js
++++ b/app/src/main/assets/offline.js
+@@ -10,12 +10,18 @@
+   function ensureRewards(next){if(next.rewards&&typeof next.rewards==='object'&&!Array.isArray(next.rewards))return;next.rewards={};for(const [lid,a] of Object.entries(next.attempts||{})){if(!a?.finished||!a.index||a.firstCorrect/a.index<0.8)continue;const e=next.events.slice().reverse().find(x=>x.attemptId===a.id&&x.lessonId===lid);if(e)next.rewards['lesson:'+lid]={eventId:e.eventId,xp:50,pending:true};}}
+   function ensureCompleted(next){ensureRewards(next);if(!next.completed||typeof next.completed!=='object'||Array.isArray(next.completed))next.completed={};for(const [lid,a] of Object.entries(next.attempts||{}))if(a?.finished)next.completed[lid]=true;for(const k of Object.keys(next.rewards))if(k.startsWith('lesson:'))next.completed[k.slice(7)]=true;}
+   function award(next,key,eventId,xp){ensureRewards(next);if(next.rewards[key])return 0;next.rewards[key]={eventId,xp,pending:true};return xp;}
+-  function pendingXP(confirmed={}){if(!data)return 0;ensureRewards(data);return Object.entries(data.rewards).reduce((n,[k,r])=>n+(r?.pending&&!(k.startsWith('lesson:')&&Object.prototype.hasOwnProperty.call(confirmed,k.slice(7))&&confirmed[k.slice(7)])&&[25,50].includes(r.xp)?r.xp:0),0);}
++  function pendingXP(confirmed={},expectedUid=uid){if(!data||expectedUid!==uid)return 0;ensureRewards(data);return Object.entries(data.rewards).reduce((n,[k,r])=>n+(r?.pending&&!(k.startsWith('lesson:')&&Object.prototype.hasOwnProperty.call(confirmed,k.slice(7))&&confirmed[k.slice(7)])&&[25,50].includes(r.xp)?r.xp:0),0);}
+ 
+-  function attach(id,server,cachedAt=0){
++  function attach(id,server,cachedAt=0,isStale=false){
+    if(uid!==id){uid=id;data=null;invalid=false;planConflict=false;observedAt=0;if(uid){try{const raw=storage.getItem(key());data=raw?JSON.parse(raw):null;if(data&&(!Array.isArray(data.events)||!data.balance||data.version!==VERSION||!data.attempts||!['free','plus'].includes(data.balance.plan)||!Number.isFinite(data.balance.lastAt)||(data.balance.plan==='free'&&(!Number.isInteger(data.balance.hearts)||data.balance.hearts<0||data.balance.hearts>5||(data.balance.hearts===0&&!Number.isFinite(data.balance.refillAt))))))throw Error('journal');if(data){observedAt=data.balance.lastAt;ensureCompleted(data);}}catch(e){data=null;invalid=true;}}}
+    if(!uid||invalid)return null;
+-   if(server&&data?.events.length)planConflict=server.plan!==data.balance.plan;
++   if(server&&data?.events.length){
++    // A confirmed upgrade changes the local entitlement, not the ownership or contents
++    // of the pending journal. Never grant an upgrade from a stale account snapshot.
++    if(!isStale&&server.plan==='plus'&&server.unlimited===true&&Number.isFinite(Date.parse(server.server_time))&&data.balance.plan==='free'){
++     const next=copy(data);next.balance={plan:'plus',hearts:null,refillAt:null,lastAt:Math.max(clock(),observedAt,data.balance.lastAt)};persist(next);planConflict=false;
++    }else planConflict=server.plan!==data.balance.plan;
++   }
+    if(server&&['free','plus'].includes(server.plan)&&(!data||(!data.events.length&&(!cachedAt||cachedAt>=data.balance.lastAt)))){
+     const t=clock(), st=Date.parse(server.server_time), age=cachedAt?Math.max(0,t-cachedAt):0;
+     if(!Number.isFinite(st)||(server.plan==='free'&&(!Number.isInteger(server.hearts)||server.hearts<0||server.hearts>5)))return data;
+@@ -29,11 +35,11 @@
+   function tick(next){const t=clock(),b=next.balance;if(t<Math.max(b.lastAt,observedAt)-1000)return false;if(b.plan==='free'&&b.hearts===0&&t>=b.refillAt){b.hearts=5;b.refillAt=null;}b.lastAt=Math.max(t,b.lastAt,observedAt);observedAt=b.lastAt;return true;}
+   function state(){if(!data||invalid)return null;const next={...data,balance:{...data.balance}};if(!tick(next))return {...data.balance,clockError:true};if(next.balance.hearts!==data.balance.hearts||next.balance.lastAt-data.balance.lastAt>=60000)persist(next);return {...next.balance,planConflict};}
+   function batch(limit=20){return copy((data?.events||[]).slice(0,Math.max(1,Math.min(20,limit))));}
+-  function acknowledge(ids,server){if(!data||invalid||!Array.isArray(ids)||!ids.length||ids.length>20||new Set(ids).size!==ids.length||ids.some((id,i)=>id!==data.events[i]?.eventId))throw Error('INVALID_ACK');const st=Date.parse(server?.server_time), refill=Date.parse(server?.next_refill_at);if(!Number.isFinite(st)||!['free','plus'].includes(server?.plan)||(server.plan==='free'&&(!Number.isInteger(server.hearts)||server.hearts<0||server.hearts>5||(server.hearts===0&&(!Number.isFinite(refill)||refill<st||refill-st>HOURS))||(server.hearts>0&&server.next_refill_at!=null))))throw Error('INVALID_SERVER_STATE');const next=copy(data);ensureRewards(next);const accepted=new Set(ids);for(const r of Object.values(next.rewards))if(accepted.has(r.eventId))r.pending=false;next.events.splice(0,ids.length);if(next.events.length===0){const t=clock();next.balance={plan:server.plan,hearts:server.plan==='plus'?null:server.hearts,refillAt:server.plan==='free'&&server.hearts===0?t+refill-st:null,lastAt:t};planConflict=false;}else{planConflict=server.plan!==next.balance.plan;}persist(next);return state();}
++  function acknowledge(ids,server){if(!data||invalid||!Array.isArray(ids)||!ids.length||ids.length>20||new Set(ids).size!==ids.length||ids.some((id,i)=>id!==data.events[i]?.eventId))throw Error('INVALID_ACK');const st=Date.parse(server?.server_time), refill=Date.parse(server?.next_refill_at);if(!Number.isFinite(st)||!['free','plus'].includes(server?.plan)||(server.plan==='free'&&(!Number.isInteger(server.hearts)||server.hearts<0||server.hearts>5||(server.hearts===0&&(!Number.isFinite(refill)||refill<st||refill-st>HOURS))||(server.hearts>0&&server.next_refill_at!=null))))throw Error('INVALID_SERVER_STATE');const next=copy(data);ensureRewards(next);const accepted=new Set(ids);for(const r of Object.values(next.rewards))if(accepted.has(r.eventId))r.pending=false;next.events.splice(0,ids.length);if(next.events.length===0){const t=clock();next.balance={plan:server.plan,hearts:server.plan==='plus'?null:server.hearts,refillAt:server.plan==='free'&&server.hearts===0?t+refill-st:null,lastAt:t};planConflict=false;}else if(server.plan==='plus'&&server.unlimited===true&&next.balance.plan==='free'){next.balance={plan:'plus',hearts:null,refillAt:null,lastAt:Math.max(clock(),observedAt,next.balance.lastAt)};planConflict=false;}else{planConflict=server.plan!==next.balance.plan;}persist(next);return state();}
+   function attempt(lessonId,makeId,restart=false){if(!data||invalid)throw Error('NO_BASELINE');if(planConflict)throw Error('PLAN_CHANGED');const next=copy(data);if(!tick(next))throw Error('CLOCK');if(next.events.length>=MAX)throw Error('QUEUE_FULL');if(next.balance.plan==='free'&&next.balance.hearts===0)throw Error('NO_HEARTS');let a=next.attempts[lessonId];if(!a||a.finished||restart){a={id:makeId(),lessonId,index:0,wrong:[],firstCorrect:0,finished:false};next.attempts[lessonId]=a;}persist(next);return copy(a);}
+   function answer(lessonId,lesson,option,makeId){if(!data||invalid)throw Error('NO_BASELINE');if(planConflict)throw Error('PLAN_CHANGED');const next=copy(data);if(!tick(next))throw Error('CLOCK');if(next.events.length>=MAX)throw Error('QUEUE_FULL');if(next.balance.plan==='free'&&next.balance.hearts===0)throw Error('NO_HEARTS');const a=next.attempts[lessonId];if(!a||a.finished||!lesson.q[a.index]||!Number.isInteger(option)||option<0||option>=lesson.q[a.index].options.length)throw Error('INVALID_ANSWER');const index=a.index,correct=option===lesson.q[index].answer;const event={eventId:makeId(),attemptId:a.id,lessonId,questionIndex:index,option,occurredAt:new Date(clock()).toISOString(),contentVersion:VERSION};next.events.push(event);if(correct){if(a.wrong.length===0)a.firstCorrect++;a.index++;a.wrong=[];a.finished=a.index===lesson.q.length;}else{a.wrong.push(option);if(next.balance.plan==='free'){next.balance.hearts--;if(next.balance.hearts===0)next.balance.refillAt=clock()+HOURS;}if(lesson.examMode===true){a.index++;a.wrong=[];a.finished=a.index===lesson.q.length;}}if(a.finished){next.completed=next.completed||{};next.completed[lessonId]=true;}const rewardXp=a.finished&&a.firstCorrect/a.index>=0.8?award(next,'lesson:'+lessonId,event.eventId,50):0;persist(next);return {correct,index,attempt:copy(a),balance:copy(next.balance),pending:next.events.length,rewardXp};}
+   function recordRx(c,selected,makeId){if(!data||invalid||data.balance.plan!=='plus'||planConflict)throw Error('PLUS_REQUIRED');const next=copy(data);if(!tick(next)||next.events.length>=MAX)throw Error('QUEUE_OR_CLOCK');if(!root.ptRx?.validate(c))throw Error('INVALID_RX');const grade=root.ptRx.grade(c,selected);const event={kind:'rx-selection-v1',eventId:makeId(),attemptId:makeId(),lessonId:c.id,selectedIds:selected.slice().sort(),occurredAt:new Date(clock()).toISOString(),contentVersion:VERSION};next.events.push(event);if(grade.correct)award(next,'rx:'+c.id,event.eventId,25);persist(next);return event;}
+-  return {attach,state,attempt,answer,recordRx,batch,acknowledge,pendingXP,mastered:id=>{const a=data?.attempts[id];return !!data?.rewards?.['lesson:'+id]||!!a?.finished&&a.firstCorrect/a.index>=0.8;},completed:id=>!!data?.completed?.[id]||!!data?.attempts?.[id]?.finished||!!data?.rewards?.['lesson:'+id],active:id=>{const a=data?.attempts?.[id];return a&&!a.finished?copy(a):null;},pending:()=>data?.events.length||0,events:()=>copy(data?.events||[])};
++  return {attach,state,attempt,answer,recordRx,batch,acknowledge,pendingXP,owner:()=>uid,mastered:id=>{const a=data?.attempts[id];return !!data?.rewards?.['lesson:'+id]||!!a?.finished&&a.firstCorrect/a.index>=0.8;},completed:id=>!!data?.completed?.[id]||!!data?.attempts?.[id]?.finished||!!data?.rewards?.['lesson:'+id],active:id=>{const a=data?.attempts?.[id];return a&&!a.finished?copy(a):null;},pending:()=>data?.events.length||0,events:()=>copy(data?.events||[])};
+  }
+  if(typeof module!=='undefined'&&module.exports){module.exports={create};return;}
+  root.ptOffline=create(localStorage);
+--- a/app/src/main/java/co/pharmatop/learning/PharmaAuth.java
++++ b/app/src/main/java/co/pharmatop/learning/PharmaAuth.java
+@@ -80,7 +80,7 @@
+         if(snapshot==null||activeUid==null||!activeUid.equals(snapshot.optString("uid")))return;
+         try{if(p.has("progress"))snapshot.put("progress",p.get("progress"));if(p.has("mastered"))snapshot.put("mastered",p.get("mastered"));saveSnapshot(snapshot);}catch(Exception ignored){}
+     }
+-    private void accept(JSONObject s) throws Exception {if(s.optString("access_token").isEmpty()||s.optString("refresh_token").isEmpty())throw new IOException("missing session");JSONObject saved=obj("access_token",s.getString("access_token"),"refresh_token",s.getString("refresh_token"),"local_exp",System.currentTimeMillis()/1000+s.optLong("expires_in",3600));save("session",saved.toString());session=saved;}
++    private void accept(JSONObject s) throws Exception {if(s.optString("access_token").isEmpty()||s.optString("refresh_token").isEmpty())throw new IOException("missing session");JSONObject saved=obj("access_token",s.getString("access_token"),"refresh_token",s.getString("refresh_token"),"local_exp",System.currentTimeMillis()/1000+s.optLong("expires_in",3600));String nextUid=subject(saved.getString("access_token"));if(nextUid.isEmpty())throw new IOException("missing subject");if((activeUid!=null&&!nextUid.equals(activeUid))||(snapshot!=null&&!nextUid.equals(snapshot.optString("uid")))){activeUid=null;snapshot=null;prefs.edit().remove("account_snapshot").commit();}save("session",saved.toString());session=saved;}
+     private String token() throws Exception {
+         if(session==null){String stored=read("session");if(stored==null)return null;session=new JSONObject(stored);}
+         if(session.optLong("local_exp")<=System.currentTimeMillis()/1000+90){try{accept((JSONObject)request("POST","/auth/v1/token?grant_type=refresh_token",obj("refresh_token",session.getString("refresh_token")),null));}catch(ApiError e){if(e.status==400||e.status==401){clear();return null;}throw e;}}
+@@ -114,7 +114,7 @@
+     private void state(String note) throws Exception {
+         String t=token();if(t==null){clear();send(obj("type","state","signedIn",false,"note",note));return;}
+         JSONObject u=(JSONObject)request("GET","/auth/v1/user",null,t);
+-        activeUid=u.getString("id");
++        activeUid=u.getString("id");if(!activeUid.equals(subject(t))){clear();throw new ApiError(401);}
+         Future<Object> accessFuture=reads.submit(()->rpc("learning_get_access",new JSONObject(),t));
+         Future<Object> profileFuture=reads.submit(()->request("GET","/rest/v1/learning_profiles?select=display_name,phone,status&user_id=eq."+u.getString("id"),null,t));
+         String plan=String.valueOf(awaitRead(accessFuture));
+@@ -188,9 +188,9 @@
+                 else throw e;
+             }break;}
+         case "offlineSync":{
+-            String requestId=m.getString("requestId"),uid=activeUid;
++            String requestId=m.getString("requestId"),uid=m.optString("uid");
+             try{
+-                String t=token();if(t==null||uid==null||!uid.equals(subject(t)))throw new ApiError(401);
++                String t=token();if(t==null||uid.isEmpty()||!uid.equals(activeUid)||!uid.equals(subject(t)))throw new ApiError(401);
+                 java.util.UUID.fromString(requestId);
+                 JSONArray input=m.getJSONArray("events"),events=new JSONArray();
+                 if(input.length()<1||input.length()>10)throw new IllegalArgumentException("batch size");
+@@ -227,27 +227,27 @@
+             }catch(Exception e){send(obj("type","offlineSyncError","uid",uid==null?JSONObject.NULL:uid,"requestId",requestId,"code",e instanceof ApiError&&((ApiError)e).status==404?"RPC_NOT_DEPLOYED":"RETRY"));}
+             break;}
+         case "gradeBegin":case "gradeAnswer":{
+-            String requestId=m.getString("requestId");
++            String requestId=m.getString("requestId"),uid=m.optString("uid");
+             try {
+-                String t=token();if(t==null)throw new ApiError(401);
++                String t=token();if(t==null||uid.isEmpty()||!uid.equals(activeUid)||!uid.equals(subject(t)))throw new ApiError(401);
+                 // Never accept a client-provided correctness, score, points or heart balance.
+                 JSONObject data=(JSONObject)(action.equals("gradeBegin")
+                     ?rpc("learning_begin_graded_lesson",obj("p_lesson_id",m.getString("lessonId"),"p_restart",m.optBoolean("restart",false)),t)
+                     :rpc("learning_submit_graded_answer",obj("p_attempt_id",m.getString("attemptId"),"p_event_id",m.getString("eventId"),"p_question_index",m.getInt("questionIndex"),"p_option",m.getInt("option")),t));
+                 cacheHeart(data.optJSONObject("state"));
+-                JSONObject response=obj("type","grade","action",action,"requestId",requestId,"data",data);
++                JSONObject response=obj("type","grade","uid",uid,"action",action,"requestId",requestId,"data",data);
+                 send(response);
+                 if(action.equals("gradeAnswer")&&data.optBoolean("finished",false)){
+                     try {
+-                        JSONObject progress=obj("type","progress","uid",activeUid);
++                        JSONObject progress=obj("type","progress","uid",uid);
+                         progress.put("progress",rpc("learning_get_progress",new JSONObject(),t));
+                         progress.put("mastered",rpc("learning_get_mastered_lessons",new JSONObject(),t));
+                         cacheProgress(progress);send(progress);
+                     }catch(Exception ignored){}
+                 }
+-            }catch(Exception e){send(obj("type","gradeError","action",action,"requestId",requestId,"status",e instanceof ApiError?((ApiError)e).status:0));}
++            }catch(Exception e){send(obj("type","gradeError","uid",uid,"action",action,"requestId",requestId,"status",e instanceof ApiError?((ApiError)e).status:0));}
+             break;}
+-        case "hearts":{String t=token();JSONObject h=t==null?null:(JSONObject)rpc("learning_get_hearts",new JSONObject(),t);cacheHeart(h);send(obj("type","hearts","uid",activeUid==null?JSONObject.NULL:activeUid,"state",h==null?JSONObject.NULL:h,"heartCachedAt",System.currentTimeMillis()));break;}
++        case "hearts":{String uid=m.optString("uid");String t=token();if(t==null||uid.isEmpty()||!uid.equals(activeUid)||!uid.equals(subject(t)))throw new ApiError(401);JSONObject h=(JSONObject)rpc("learning_get_hearts",new JSONObject(),t);cacheHeart(h);send(obj("type","hearts","uid",uid,"state",h==null?JSONObject.NULL:h,"heartCachedAt",System.currentTimeMillis()));break;}
+         case "google":{byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);String verifier=b64(bytes);String challenge=b64(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));save("pending",obj("verifier",verifier,"created",System.currentTimeMillis()).toString());Uri uri=Uri.parse(ROOT+"/auth/v1/authorize").buildUpon().appendQueryParameter("provider","google").appendQueryParameter("redirect_to",REDIRECT).appendQueryParameter("code_challenge",challenge).appendQueryParameter("code_challenge_method","s256").appendQueryParameter("prompt","select_account").build();activity.runOnUiThread(()->{try{activity.startActivity(new Intent(Intent.ACTION_VIEW,uri));}catch(Exception e){error("google",e);}});send(obj("type","message","note","أكمل تسجيل الدخول في المتصفح ثم عد إلى التطبيق."));break;}
+         case "login":{String email=m.optString("email").trim(),pw=m.optString("password");if(email.isEmpty()||pw.isEmpty())throw new IllegalArgumentException();accept((JSONObject)request("POST","/auth/v1/token?grant_type=password",obj("email",email,"password",pw),null));state("تم تسجيل الدخول.");break;}
+         case "profile":{String t=token();if(t==null)throw new ApiError(401);String n=m.optString("name").trim(),p=m.optString("phone").trim();if(n.length()<2||n.length()>100||p.length()<5||p.length()>32)throw new IllegalArgumentException();rpc("learning_register_profile",obj("p_display_name",n,"p_phone",p),t);state("تم حفظ الملف الشخصي.");break;}
+--- a/tests/offline.test.cjs
++++ b/tests/offline.test.cjs
+@@ -4,4 +4,4 @@
+ const lesson={q:[{options:['x','y'],answer:1},{options:['x','y'],answer:1}]};
+ const server=(n=5)=>({plan:'free',hearts:n,server_time:new Date(t).toISOString(),next_refill_at:null});
+ let a=create(storage,()=>t);a.attach('a',server());a.attempt('x',id);for(let i=4;i>=0;i--){let r=a.answer('x',lesson,0,id);assert.equal(r.balance.hearts,i);assert.equal(r.balance.refillAt,i===0?t+43200000:null);}
+-assert.throws(()=>a.answer('x',lesson,1,id),/NO_HEARTS/);a.attach('a',server());assert.equal(a.state().hearts,0);t+=43199999;assert.equal(a.state().hearts,0);a=create(storage,()=>t);a.attach('a',null);assert.equal(a.state().hearts,0);t++;assert.equal(a.state().hearts,5);assert.equal(a.pending(),5);a.answer('x',lesson,1,id);let r=a.answer('x',lesson,1,id);assert.equal(r.attempt.finished,true);assert.equal(r.attempt.firstCorrect,1);assert.equal(a.pending(),7);assert.equal(new Set(a.events().map(e=>e.eventId)).size,7);assert(!a.events().some(e=>'xp'in e||'correct'in e));a.attach('b',server());assert.equal(a.pending(),0);a.attach('a',null);assert.equal(a.pending(),7);a.attach('a',{plan:'plus',server_time:new Date(t).toISOString()});assert.throws(()=>a.attempt('x',id),/PLAN_CHANGED/);a.attach('c',{plan:'plus',server_time:new Date(t).toISOString()});a.attempt('x',id);assert.equal(a.answer('x',lesson,0,id).balance.hearts,null);t-=60000;assert.throws(()=>a.answer('x',lesson,1,id),/CLOCK/);console.log('offline tests passed');
++assert.throws(()=>a.answer('x',lesson,1,id),/NO_HEARTS/);a.attach('a',server());assert.equal(a.state().hearts,0);t+=43199999;assert.equal(a.state().hearts,0);a=create(storage,()=>t);a.attach('a',null);assert.equal(a.state().hearts,0);t++;assert.equal(a.state().hearts,5);assert.equal(a.pending(),5);a.answer('x',lesson,1,id);let r=a.answer('x',lesson,1,id);assert.equal(r.attempt.finished,true);assert.equal(r.attempt.firstCorrect,1);assert.equal(a.pending(),7);assert.equal(new Set(a.events().map(e=>e.eventId)).size,7);assert(!a.events().some(e=>'xp'in e||'correct'in e));a.attach('b',server());assert.equal(a.pending(),0);a.attach('a',null);assert.equal(a.pending(),7);a.attach('a',{plan:'plus',unlimited:true,server_time:new Date(t).toISOString()});assert.equal(a.state().plan,'plus');assert.equal(a.pending(),7);assert.doesNotThrow(()=>a.attempt('x',id));a.attach('c',{plan:'plus',server_time:new Date(t).toISOString()});a.attempt('x',id);assert.equal(a.answer('x',lesson,0,id).balance.hearts,null);t-=60000;assert.throws(()=>a.answer('x',lesson,1,id),/CLOCK/);console.log('offline tests passed');
+--- /dev/null
++++ b/tests/v117-account-plan.test.cjs
+@@ -0,0 +1,46 @@
++'use strict';
++const assert=require('node:assert/strict');
++const fs=require('node:fs'),path=require('node:path');
++const {create}=require('../app/src/main/assets/offline.js');
++const sync=require('../app/src/main/assets/offline-sync.js');
++let t=Date.parse('2026-12-15T12:00:00Z'),seq=0,uid='account-a',sent=null;
++const map=new Map(),storage={getItem:k=>map.get(k)||null,setItem:(k,v)=>map.set(k,v)};
++const free=(n=5)=>({plan:'free',unlimited:false,hearts:n,max_hearts:5,server_time:new Date(t).toISOString(),next_refill_at:n===0?new Date(t+43200000).toISOString():null});
++const plus=()=>({plan:'plus',unlimited:true,hearts:null,server_time:new Date(t).toISOString(),next_refill_at:null});
++const id=()=>`e-${++seq}`,lesson={q:[{answer:0,options:['A','B']}]};
++let j=create(storage,()=>t);
++j.attach(uid,free());
++for(let n=0;n<6;n++){j.attempt('l'+n,id);j.answer('l'+n,lesson,0,id);}
++assert.equal(j.pendingXP({},uid),300);
++assert.equal(j.pendingXP({},'account-b'),0);
++const preserved=j.events();
++j.attach(uid,plus(),t,true); // cached/stale upgrade is not enough
++assert.equal(j.state().plan,'free');assert.throws(()=>j.attempt('next',id),/PLAN_CHANGED/);
++j.attach(uid,plus(),t,false);
++assert.equal(j.state().plan,'plus');assert.equal(j.state().planConflict,false);
++assert.equal(j.state().hearts,null);assert.deepEqual(j.events(),preserved);
++j.attempt('new-plus',id);for(let n=0;n<7;n++)assert.equal(j.answer('new-plus',lesson,1,id).balance.hearts,null);
++j.answer('new-plus',lesson,0,id); // no XP: first answer was wrong
++assert.equal(j.pendingXP(),300);
++const pending=j.pending();
++j=create(storage,()=>t);j.attach(uid,null);assert.equal(j.state().plan,'plus');assert.equal(j.pending(),pending);assert.equal(j.pendingXP(),300);
++const c=sync.create({journal:j,getUid:()=>uid,send:(a,p)=>{sent=p;return true},makeId:id,clock:()=>t,enabled:true});
++assert(c.flush());assert.equal(sent.uid,'account-a');const stale=sent;
++uid='account-b';assert.equal(c.flush(),false); // journal still belongs to A, cannot send
++j.attach(uid,free());assert.equal(j.owner(),'account-b');assert.equal(j.pendingXP(),0);assert.equal(j.pending(),0);
++assert.equal(c.receive({type:'offlineSync',uid:'account-a',requestId:stale.requestId,data:{accepted:true,acknowledged_event_ids:stale.events.map(e=>e.eventId),state:plus()}}),false);
++j.attempt('b-lesson',id);j.answer('b-lesson',lesson,0,id);assert.equal(j.pendingXP(),50);assert(c.flush(true));assert.equal(sent.uid,'account-b');assert.equal(sent.events[0].lessonId,'b-lesson');
++assert(c.receive({type:'offlineSync',uid:'account-b',requestId:sent.requestId,data:{accepted:true,acknowledged_event_ids:sent.events.map(e=>e.eventId),state:free()}}));
++assert.equal(j.pendingXP(),0);
++uid='account-a';j.attach(uid,plus());assert.equal(j.pendingXP(),300);assert.equal(j.pending(),pending);
++assert.deepEqual(j.events().slice(0,6),preserved);
++j.acknowledge(j.events().slice(0,2).map(e=>e.eventId),plus());assert.equal(j.pendingXP(),200);
++j.attach(uid,free());assert.equal(j.state().planConflict,true);assert.throws(()=>j.attempt('free-again',id),/PLAN_CHANGED/); // downgrade retains conservative reconciliation
++const java=fs.readFileSync(path.join(__dirname,'../app/src/main/java/co/pharmatop/learning/PharmaAuth.java'),'utf8');
++assert(java.includes('String requestId=m.getString("requestId"),uid=m.optString("uid");'));
++assert(java.includes('!uid.equals(activeUid)||!uid.equals(subject(t))'));
++assert(java.includes('!nextUid.equals(snapshot.optString("uid"))'));
++const app=fs.readFileSync(path.join(__dirname,'../app/src/main/assets/app.js'),'utf8');
++assert(app.includes('window.ptOffline.owner?.()===learningUid'));
++assert(app.includes('uid!==learningUid||uid!==window.ptAccountUid'));
++console.log('PASS: Plus upgrade with pending Free events, reload, 300 XP isolated from a second account, UID-bound sync, delayed response rejected, conservative downgrade.');
