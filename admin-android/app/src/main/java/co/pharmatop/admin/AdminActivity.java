@@ -51,6 +51,10 @@ public final class AdminActivity extends Activity {
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=21||fileCallback==null)return;Uri[] u=null;if(result==RESULT_OK&&data!=null){if(data.getClipData()!=null){int count=data.getClipData().getItemCount();if(count<=10){u=new Uri[count];for(int i=0;i<count;i++)u[i]=data.getClipData().getItemAt(i).getUri();}}else if(data.getData()!=null)u=new Uri[]{data.getData()};}fileCallback.onReceiveValue(u);fileCallback=null;}
  @Override protected void onDestroy(){if(view!=null){view.removeJavascriptInterface("NativeAdmin");view.destroy();}super.onDestroy();}
  final class Bridge {
+  @JavascriptInterface public void openMedia(String raw){
+   if(raw==null||!(raw.matches("https://www\\.youtube\\.com/watch\\?v=[A-Za-z0-9_-]{11}")||raw.matches("https://www\\.facebook\\.com/(reel|videos)/[0-9]{5,25}/")||raw.matches("https://www\\.instagram\\.com/reel/[A-Za-z0-9_-]{5,30}/")))return;
+   runOnUiThread(()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(raw)));}catch(Exception e){android.widget.Toast.makeText(AdminActivity.this,"تعذر فتح الفيديو",android.widget.Toast.LENGTH_SHORT).show();}});
+  }
   @JavascriptInterface public String request(String method,String path,String token,String body,String mime,boolean binary){
    HttpsURLConnection c=null;
    try{
