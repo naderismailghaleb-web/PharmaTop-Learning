@@ -1,0 +1,3 @@
+# PharmaTop Admin — Android preview
+
+Connected to PharmaTop-Learning (ldjhohgzrrawbnigzlyg) via publishable key only. Server validates approved admin identity plus AAL2. No admin assigned yet; owner must specify exact existing verified user. Preview writes real data, use carefully. APK debug signed, not release signed. Student APK integration of new Media/Rx/books, student create/password reset, Firebase Push, scheduling delivery and on-device end-to-end testing remain outstanding. No secret/service role key in APK. App session is in memory; sign in again on expiration. File upload caps 4 MiB images and 20 MiB PDFs; actual server PDF cap 50 MiB. This branch does not alter the student archive or main branch.
