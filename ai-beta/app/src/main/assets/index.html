@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; connect-src 'self' file:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PharmaTop AI</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+ <div class="brand"><img src="pharmy.webp" alt="" class="brand-icon"><div><strong>PharmaTop <span>AI</span></strong><small>المساعد الطبي والصيدلاني</small></div></div>
+ <div class="header-actions"><button class="icon" id="historyBtn" aria-label="المحادثات">☰</button><button class="icon" id="settingsBtn" aria-label="إعدادات المساعد">⚙</button></div>
+</header>
+<main id="main">
+ <div id="welcome">
+  <div class="hero">
+   <div class="orb"></div><img class="mascot" src="pharmy.webp" alt="فارمي">
+   <div class="hero-text"><div class="eyebrow"><span class="spark">✦</span> PHARMATOP AI · BETA</div><h1>مرحباً بك،<br>أنا <em>فارمي.</em></h1><p>اسألني عن المفاهيم الطبية والصيدلانية، أو ابحث في المراجع العلمية.</p></div>
+  </div>
+  <div class="mode-card"><span class="dot"></span><div><b id="modeTitle">قاعدة المعرفة المحلية</b><small id="modeDesc">18 مفهومًا تعليميًا و1,070 سجلًا دوائيًا</small></div><button id="setupBtn">الاتصال بالذكاء الاصطناعي</button></div>
+  <h2>ابدأ بسؤال</h2>
+  <div class="suggestions">
+   <button data-q="اشرح حركية الدواء ADME"><span class="tile-icon">Rx</span><b>علم الأدوية</b><small>Pharmacokinetics</small></button>
+   <button data-q="اشرح الفرق بين السكري النوع الأول والثاني"><span class="tile-icon">+</span><b>الأمراض</b><small>Clinical medicine</small></button>
+   <button data-q="اشرح تحليل CBC"><span class="tile-icon">◉</span><b>التحاليل الطبية</b><small>Laboratory tests</small></button>
+   <button data-q="ما المقصود بالتداخلات الدوائية؟"><span class="tile-icon">⇄</span><b>التداخلات</b><small>Drug interactions</small></button>
+   <button data-q="Metformin"><span class="tile-icon">⌕</span><b>موسوعة الأدوية</b><small>Drug references</small></button>
+   <button data-q="ما هي مقاومة المضادات الحيوية؟"><span class="tile-icon">✚</span><b>المضادات الحيوية</b><small>Antibiotics</small></button>
+  </div>
+  <p class="safety">للتعليم والمراجعة العلمية فقط. لا تستخدمه لاتخاذ قرارات علاجية أو مشاركة بيانات مريض حقيقي.</p>
+ </div>
+ <div id="chat" hidden aria-live="polite"></div>
+</main>
+<footer>
+ <div id="notice" hidden></div>
+ <form id="askForm"><textarea id="query" rows="1" maxlength="600" placeholder="اسأل فارمي…" aria-label="اكتب سؤالك"></textarea><button type="submit" id="sendBtn" aria-label="إرسال">↑</button></form>
+ <div class="footer-note"><span id="footerMode">● البحث المحلي جاهز</span><button id="newBtn">+ محادثة جديدة</button></div>
+</footer>
+<dialog id="settings">
+ <div class="modal-heading"><h2>إعدادات الاتصال</h2><button class="close" data-close="settings" aria-label="إغلاق">×</button></div>
+ <p>الوضع المحلي متاح مباشرة دون حساب أو إنترنت. لا يتم إرسال أي سؤال إلى الخدمة السحابية إلا عند تفعيلها.</p>
+ <div class="status-box"><b>النموذج السحابي التجريبي</b><span id="cloudStatus">غير متصل</span></div>
+ <label for="endpoint">رابط خادم الاختبار (HTTPS)</label><input type="url" id="endpoint" dir="ltr" placeholder="https://your-worker.workers.dev/ask" autocomplete="off" spellcheck="false">
+ <label for="accessCode">رمز دخول المختبر</label><input type="password" id="accessCode" dir="ltr" placeholder="رمز الاختبار، وليس مفتاح API" autocomplete="off">
+ <p class="tiny">الرمز يُحفظ في ذاكرة الجلسة فقط. مفتاح المزود لا يوضع في التطبيق. لن يتم إرسال سجل المحادثة كاملًا.</p>
+ <label class="check"><input type="checkbox" id="consent">أوافق على إرسال السؤال التعليمي إلى مزود الذكاء الاصطناعي، ولن أشارك بيانات شخصية أو سرية أو طبية حقيقية. قد يُبحث عن المصطلحات الطبية العامة في المراجع الإلكترونية.</label>
+ <button class="primary" id="enableBtn">تفعيل الاتصال</button><button class="secondary" id="disableBtn">العودة للبحث المحلي</button>
+ <div id="configMsg" role="status"></div>
+</dialog>
+<dialog id="history">
+ <div class="modal-heading"><h2>المحادثات المحفوظة</h2><button class="close" data-close="history" aria-label="إغلاق">×</button></div>
+ <div id="historyList"></div><button class="secondary" id="clearBtn">مسح السجل من الجهاز</button>
+</dialog>
+<script src="engine.js"></script><script src="app.js"></script>
+</body></html>

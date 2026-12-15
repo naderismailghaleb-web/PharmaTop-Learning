@@ -1,0 +1,328 @@
+[
+ {
+  "id": "diabetes",
+  "ar": "داء السكري",
+  "en": "Diabetes mellitus",
+  "terms": [
+   "diabetes",
+   "سكري",
+   "السكر",
+   "جلوكوز",
+   "glucose",
+   "insulin resistance",
+   "مقاومة الانسولين"
+  ],
+  "category": "طب",
+  "arabic": "السكري حالة مزمنة يرتفع فيها سكر الدم بسبب اضطراب إنتاج الإنسولين أو تأثيره. في النوع الأول يقل إنتاج الإنسولين بشدة نتيجة آلية مناعية، وفي النوع الثاني تبرز مقاومة الإنسولين مع ضعف إفرازه. لا تكفي أعراض الشخص وحدها لإثبات التشخيص؛ يعتمد التقييم على فحوص معتمدة وسياق سريري.",
+  "english": "Diabetes is a chronic disorder of glucose regulation. Type 1 primarily involves autoimmune loss of insulin-producing cells; type 2 involves insulin resistance and impaired insulin secretion. Diagnosis requires validated tests and clinical context.",
+  "url": "https://medlineplus.gov/diabetes.html",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "htn",
+  "ar": "ارتفاع ضغط الدم",
+  "en": "Hypertension",
+  "terms": [
+   "hypertension",
+   "high blood pressure",
+   "ارتفاع ضغط الدم",
+   "ضغط الدم",
+   "الضغط المرتفع"
+  ],
+  "category": "طب",
+  "arabic": "ارتفاع ضغط الدم هو ارتفاع مستمر في الضغط داخل الشرايين. قد لا يسبب أعراضًا واضحة، لكنه يؤثر مع الزمن في القلب والدماغ والكلى. قياس واحد لا يكفي غالبًا لتأكيد التشخيص، وتختلف الحدود المستعملة باختلاف الإرشادات والسياق.",
+  "english": "Hypertension is persistently elevated arterial pressure. It often causes no obvious symptoms while increasing cardiovascular and renal risk. Diagnosis generally relies on repeated measurements and the relevant guideline.",
+  "url": "https://medlineplus.gov/highbloodpressure.html",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "asthma",
+  "ar": "الربو",
+  "en": "Asthma",
+  "terms": [
+   "asthma",
+   "ربو",
+   "الربو",
+   "airway inflammation",
+   "التهاب الممرات الهوائية"
+  ],
+  "category": "طب",
+  "arabic": "الربو مرض مزمن يصيب المجاري التنفسية ويتميز بأعراض متغيرة مثل الصفير والسعال وضيق النفس مع تغير تدفق الهواء. يختلف عن كثير من أسباب ضيق النفس الأخرى؛ يعتمد التشخيص على القصة والفحوص المناسبة.",
+  "english": "Asthma involves chronic airway inflammation and variable respiratory symptoms and airflow limitation. Wheeze, cough and breathlessness may fluctuate. Clinical history and appropriate testing distinguish it from other disorders.",
+  "url": "https://medlineplus.gov/asthma.html",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "anemia",
+  "ar": "فقر الدم",
+  "en": "Anemia",
+  "terms": [
+   "anemia",
+   "anaemia",
+   "فقر الدم",
+   "انيميا",
+   "الانيميا",
+   "فقر دم"
+  ],
+  "category": "طب",
+  "arabic": "فقر الدم هو انخفاض قدرة الدم على نقل الأكسجين، عادةً بسبب قلة الهيموغلوبين أو كريات الدم الحمراء. له أسباب متعددة تشمل نقص الحديد، نقص بعض الفيتامينات، فقد الدم أو أمراضًا مزمنة؛ لذلك لا يفترض أن كل فقر دم سببه نقص الحديد.",
+  "english": "Anemia reflects reduced oxygen-carrying capacity, commonly with low hemoglobin. Causes include nutrient deficiencies, blood loss and chronic disease; iron deficiency is only one possibility.",
+  "url": "https://medlineplus.gov/anemia.html",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "antibiotics",
+  "ar": "المضادات الحيوية",
+  "en": "Antibiotics",
+  "terms": [
+   "antibiotic",
+   "antibiotics",
+   "مضاد حيوي",
+   "المضادات الحيوية",
+   "مضادات حيوية"
+  ],
+  "category": "صيدلة",
+  "arabic": "المضادات الحيوية تعالج بعض العدوى البكتيرية، ولا تعالج نزلات البرد وغيرها من العدوى الفيروسية. تختلف آلياتها وطيفها الجرثومي، واختيارها يتطلب مراعاة نوع العدوى والمقاومة والعوامل الخاصة بالمريض.",
+  "english": "Antibiotics treat susceptible bacterial infections, not viral colds. Their mechanisms and spectra vary. Selection depends on infection, resistance patterns and individual clinical factors.",
+  "url": "https://medlineplus.gov/antibiotics.html",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "resistance",
+  "ar": "مقاومة المضادات الحيوية",
+  "en": "Antibiotic resistance",
+  "terms": [
+   "antibiotic resistance",
+   "antimicrobial resistance",
+   "amr",
+   "مقاومة المضادات",
+   "مقاومة البكتيريا",
+   "مقاومة الجراثيم"
+  ],
+  "category": "صيدلة",
+  "arabic": "المقاومة تعني قدرة الجراثيم على البقاء أو النمو رغم تأثير الدواء الذي كان فعّالًا ضدها. تسهم إساءة استخدام المضادات وانتقال الكائنات المقاومة في المشكلة. الوقاية من العدوى والاستخدام الرشيد للمضادات من أساسيات الحد منها.",
+  "english": "Resistance occurs when bacteria become less susceptible to drugs previously effective against them. Inappropriate antibiotic use and transmission contribute to the problem. Infection prevention and stewardship are important.",
+  "url": "https://medlineplus.gov/antibioticresistance.html",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "stroke",
+  "ar": "السكتة الدماغية",
+  "en": "Stroke",
+  "terms": [
+   "stroke",
+   "cva",
+   "السكتة الدماغية",
+   "جلطة دماغية",
+   "احتشاء دماغي"
+  ],
+  "category": "طب",
+  "arabic": "السكتة الدماغية تحدث عند انقطاع تروية جزء من الدماغ أو حدوث نزف داخله، مما قد يؤدي إلى أذية عصبية. النوعان الإقفاري والنزفي مختلفان في الآلية والعلاج. الأعراض العصبية المفاجئة تستدعي تقييمًا إسعافيًا.",
+  "english": "Stroke refers to impaired cerebral blood supply or bleeding causing neurologic injury. Ischemic and hemorrhagic stroke differ in mechanisms and treatment. Sudden neurologic symptoms require emergency assessment.",
+  "url": "https://medlineplus.gov/stroke.html",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "mi",
+  "ar": "احتشاء عضلة القلب",
+  "en": "Myocardial infarction",
+  "terms": [
+   "myocardial infarction",
+   "heart attack",
+   "mi",
+   "احتشاء عضلة القلب",
+   "الجلطة القلبية",
+   "نوبة قلبية"
+  ],
+  "category": "طب",
+  "arabic": "يحدث احتشاء عضلة القلب عندما يقل أو ينقطع تدفق الدم لجزء من العضلة فترة تؤدي إلى أذية. يختلف عن توقف القلب وعن أسباب ألم الصدر الأخرى. تحتاج الأعراض المشتبهة إلى تقييم إسعافي ولا يمكن تحديد السبب بالوصف وحده.",
+  "english": "Myocardial infarction involves injury to heart muscle from insufficient blood supply. It differs from cardiac arrest and other causes of chest discomfort. Suspected symptoms require urgent assessment.",
+  "url": "https://medlineplus.gov/heartattack.html",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "ckd",
+  "ar": "مرض الكلى المزمن",
+  "en": "Chronic kidney disease",
+  "terms": [
+   "ckd",
+   "chronic kidney disease",
+   "kidney disease",
+   "مرض الكلى المزمن",
+   "القصور الكلوي المزمن",
+   "الفشل الكلوي المزمن"
+  ],
+  "category": "طب",
+  "arabic": "مرض الكلى المزمن اضطراب طويل الأمد في بنية الكلى أو وظائفها. من عوامل الخطورة الشائعة السكري وارتفاع ضغط الدم. تُستخدم مؤشرات مثل eGFR والألبومين البولي لتقييم الوظيفة والضرر، ويؤخذ استمرار الاضطراب في الحسبان.",
+  "english": "Chronic kidney disease involves long-term abnormalities of kidney structure or function. Diabetes and hypertension are common risk factors. eGFR and urine albumin contribute to assessment.",
+  "url": "https://medlineplus.gov/chronickidneydisease.html",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "cbc",
+  "ar": "تعداد الدم الكامل",
+  "en": "Complete blood count (CBC)",
+  "terms": [
+   "cbc",
+   "complete blood count",
+   "صورة الدم",
+   "تعداد الدم",
+   "تحليل cbc",
+   "تعداد الدم الكامل"
+  ],
+  "category": "تحاليل",
+  "arabic": "يقيس تعداد الدم الكامل مكونات متعددة من الدم، منها كريات الدم الحمراء والبيضاء والصفائح والهيموغلوبين. تساعد النتائج في توجيه التقييم إلى اضطرابات مثل فقر الدم، لكنها لا تكفي وحدها لتحديد سبب الحالة.",
+  "english": "A CBC measures several blood components, including red and white cells, platelets and hemoglobin. It supports evaluation of conditions such as anemia but is not diagnostic of every underlying cause.",
+  "url": "https://medlineplus.gov/lab-tests/complete-blood-count-cbc/",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "a1c",
+  "ar": "الهيموغلوبين السكري (HbA1c)",
+  "en": "Hemoglobin A1c",
+  "terms": [
+   "hba1c",
+   "a1c",
+   "glycated hemoglobin",
+   "السكر التراكمي",
+   "هيموغلوبين سكري",
+   "الهيموغلوبين السكري"
+  ],
+  "category": "تحاليل",
+  "arabic": "يعكس HbA1c متوسط التعرض للغلوكوز خلال الأشهر الأخيرة تقريبًا، لأن الغلوكوز يرتبط بالهيموغلوبين في كريات الدم. يمكن أن تؤثر تغيرات عمر الكريات وبعض اضطرابات الهيموغلوبين في تفسيره.",
+  "english": "HbA1c reflects average glucose exposure over approximately the previous few months. Changes in red-cell lifespan or some hemoglobin disorders can affect its interpretation.",
+  "url": "https://medlineplus.gov/lab-tests/hemoglobin-a1c-hba1c-test/",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "lipids",
+  "ar": "دهون الدم والكوليسترول",
+  "en": "Lipid profile",
+  "terms": [
+   "lipid profile",
+   "cholesterol",
+   "ldl",
+   "hdl",
+   "triglycerides",
+   "الكوليسترول",
+   "الدهون الثلاثية",
+   "دهون الدم"
+  ],
+  "category": "تحاليل",
+  "arabic": "يفحص تحليل الدهون مكونات مثل الكوليسترول الكلي وLDL وHDL والدهون الثلاثية. تُفسّر القيم ضمن تقييم مجمل مخاطر أمراض القلب والأوعية، لا باعتبار قيمة واحدة حكمًا مطلقًا.",
+  "english": "A lipid panel includes measures such as total cholesterol, LDL, HDL and triglycerides. Results are interpreted together with overall cardiovascular risk rather than as isolated values.",
+  "url": "https://medlineplus.gov/lab-tests/cholesterol-levels/",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "dehydration",
+  "ar": "الجفاف",
+  "en": "Dehydration",
+  "terms": [
+   "dehydration",
+   "جفاف",
+   "الجفاف",
+   "فقد السوائل"
+  ],
+  "category": "طب",
+  "arabic": "الجفاف حالة يفقد فيها الجسم ماءً أكثر مما يحصل عليه. قد يحدث مع القيء أو الإسهال أو التعرق الشديد، ويُراعى عند التقييم العمر وقدرة الشخص على الشرب وعلامات شدة المرض.",
+  "english": "Dehydration occurs when fluid losses exceed intake. Vomiting, diarrhea and heavy sweating are possible causes. Assessment considers age, ability to drink and severity.",
+  "url": "https://medlineplus.gov/dehydration.html",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "creatinine",
+  "ar": "الكرياتينين",
+  "en": "Creatinine",
+  "terms": [
+   "creatinine",
+   "الكرياتينين",
+   "كرياتينين",
+   "egfr",
+   "وظائف الكلى"
+  ],
+  "category": "تحاليل",
+  "arabic": "الكرياتينين ناتج يرتبط باستقلاب العضلات وتطرحه الكلى. يُستخدم ضمن تقييم الترشيح الكلوي، لكن تركيزه يتأثر أيضًا بعوامل مثل الكتلة العضلية؛ لذلك يُفسر مع مؤشرات وسياق آخر.",
+  "english": "Creatinine is a waste product associated with muscle metabolism and cleared by the kidneys. It helps assess renal filtration but is influenced by factors such as muscle mass.",
+  "url": "https://medlineplus.gov/lab-tests/creatinine-test/",
+  "source": "MedlinePlus — NIH/NLM"
+ },
+ {
+  "id": "pk",
+  "ar": "حركية الدواء (ADME)",
+  "en": "Pharmacokinetics",
+  "terms": [
+   "pharmacokinetics",
+   "adme",
+   "حركية الدواء",
+   "حركيه الدواء",
+   "امتصاص الدواء",
+   "استقلاب الدواء",
+   "bioavailability",
+   "التوافر الحيوي",
+   "half life",
+   "نصف العمر"
+  ],
+  "category": "صيدلة",
+  "arabic": "حركية الدواء تدرس ما يحدث للدواء داخل الجسم: الامتصاص، التوزيع، الاستقلاب، والإطراح (ADME). التوافر الحيوي يصف الجزء الذي يصل إلى الدوران الجهازي، ونصف العمر يصف الزمن اللازم لانخفاض التركيز إلى النصف في ظروف حركية مناسبة.",
+  "english": "Pharmacokinetics describes drug absorption, distribution, metabolism and excretion (ADME). Bioavailability concerns the fraction reaching systemic circulation; half-life describes the time for concentration to fall by half under appropriate kinetic assumptions.",
+  "url": "https://www.merckmanuals.com/professional/clinical-pharmacology/pharmacokinetics/overview-of-pharmacokinetics",
+  "source": "Merck Manual — Clinical Pharmacology"
+ },
+ {
+  "id": "pd",
+  "ar": "الديناميكا الدوائية",
+  "en": "Pharmacodynamics",
+  "terms": [
+   "pharmacodynamics",
+   "ديناميكا الدواء",
+   "الديناميكا الدوائية",
+   "ديناميكية الدواء",
+   "receptor",
+   "المستقبلات"
+  ],
+  "category": "صيدلة",
+  "arabic": "تدرس الديناميكا الدوائية تأثير الدواء في الجسم وعلاقته بالتركيز والاستجابة. يمكن لبعض الأدوية الارتباط بمستقبلات وتنشيطها أو منع تنشيطها؛ وتوجد آليات أخرى مثل التأثير على الإنزيمات والقنوات الأيونية.",
+  "english": "Pharmacodynamics studies drug effects and concentration–response relationships. Some drugs activate or block receptors, while others act through enzymes, ion channels and additional mechanisms.",
+  "url": "https://www.merckmanuals.com/professional/clinical-pharmacology/pharmacodynamics/overview-of-pharmacodynamics",
+  "source": "Merck Manual — Clinical Pharmacology"
+ },
+ {
+  "id": "ddi",
+  "ar": "التداخلات الدوائية",
+  "en": "Drug interactions",
+  "terms": [
+   "drug interactions",
+   "interaction",
+   "interactions",
+   "ddi",
+   "التداخلات الدوائية",
+   "تداخل دوائي",
+   "التداخل الدوائي",
+   "تداخلات"
+  ],
+  "category": "صيدلة",
+  "arabic": "التداخل الدوائي تغير تأثير دواء بسبب دواء آخر أو طعام أو عامل آخر. قد يحدث بتغيير التركيز (حركية دوائية) أو جمع التأثيرات أو تعارضها (ديناميكا دوائية). تقييم تداخل محدد يتطلب معرفة المادتين والتركيبة والجرعات والسياق ومراجعة المراجع المختصة.",
+  "english": "An interaction occurs when another medicine, food or factor changes a drug effect. Mechanisms may alter exposure (pharmacokinetics) or effects (pharmacodynamics). A specific interaction needs drug identities, formulation, context and authoritative review.",
+  "url": "https://www.fda.gov/drugs/resources-you-drugs/drug-interactions-what-you-should-know",
+  "source": "FDA — Drug Interactions"
+ },
+ {
+  "id": "meds",
+  "ar": "الاستخدام الآمن للأدوية",
+  "en": "Medication safety",
+  "terms": [
+   "medication safety",
+   "safe medicine",
+   "الاستخدام الآمن",
+   "سلامة الدواء",
+   "سلامة الادوية",
+   "سلامة الأدوية"
+  ],
+  "category": "صيدلة",
+  "arabic": "تشمل سلامة الدواء التحقق من المادة الفعالة والتركيز والشكل الصيدلاني وفهم التعليمات ومراجعة التكرار والتداخلات المحتملة. تعد قائمة الأدوية الحالية ومراجعة المختص أدوات مهمة لمنع الأخطاء.",
+  "english": "Medication safety includes verifying active ingredient, strength, formulation and instructions and checking for duplication and possible interactions. An updated medicine list and professional review help prevent errors.",
+  "url": "https://medlineplus.gov/medicines.html",
+  "source": "MedlinePlus — NIH/NLM"
+ }
+]
