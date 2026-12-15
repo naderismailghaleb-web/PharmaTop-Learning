@@ -1,4 +1,4 @@
-name: Build PharmaTop Learning 1.1.6 Test
+name: Build PharmaTop Learning 1.1.7 Test
 
 on:
   workflow_dispatch:
@@ -9,10 +9,11 @@ on:
       - 'build-support/v114_media_player.py'
       - 'build-support/v115_reels.patch'
       - 'build-support/v116_avatar.patch'
+      - 'build-support/v117_account_plan.patch'
       - '.github/workflows/build-learning-v112.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -40,6 +41,7 @@ jobs:
           python3 build-support/v114_media_player.py source/PharmaTop-Learning
           patch -d source/PharmaTop-Learning -p1 < build-support/v115_reels.patch
           patch -d source/PharmaTop-Learning -p1 < build-support/v116_avatar.patch
+          patch -d source/PharmaTop-Learning -p1 < build-support/v117_account_plan.patch
 
       - name: Run student regression tests
         working-directory: source/PharmaTop-Learning
@@ -53,6 +55,7 @@ jobs:
           node tests/v088-arena-profile.test.cjs
           node tests/v097-rx-free-trial.test.cjs
           node tests/v105-local-xp.test.cjs
+          node tests/v117-account-plan.test.cjs
           mkdir -p "$RUNNER_TEMP/media-test"
           javac -d "$RUNNER_TEMP/media-test" app/src/main/java/co/pharmatop/learning/MediaRules.java tests/MediaRulesTest.java
           java -cp "$RUNNER_TEMP/media-test" co.pharmatop.learning.MediaRulesTest
@@ -100,11 +103,26 @@ jobs:
             --out PharmaTop-Learning.apk \
             "$RUNNER_TEMP/aligned.apk"
 
-          "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk
+          "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
+          grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
+          "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='87' versionName='1.1.7'"
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v6
         with:
-          name: PharmaTop-Learning-v1.1.6-Test-Signed-APK
+          name: PharmaTop-Learning-v1.1.7-Test-Signed-APK
           path: PharmaTop-Learning.apk
           if-no-files-found: error
+
+      - name: Publish signed student beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum PharmaTop-Learning.apk > PharmaTop-Learning.apk.sha256
+          gh release create learning-v1.1.7-beta \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "PharmaTop Learning 1.1.7 — Public Beta" \
+            --notes "Signed Android beta update. Verified Plus upgrade with pending Free training; account-bound journal and native requests; delayed responses rejected. Existing server approval coverage remains limited; pending records are retained. Install over the previous release without uninstalling." \
+            PharmaTop-Learning.apk PharmaTop-Learning.apk.sha256
