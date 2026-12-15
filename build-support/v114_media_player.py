@@ -79,4 +79,8 @@ change(p,'    void loadVideo(WebView w,String id){w.loadUrl("https://www.youtube
     }''')
 change(p,"    @Override protected void onStop(){super.onStop();","    @Override protected void onStop(){super.onStop();releaseInline(true);")
 change(p,"    @Override protected void onDestroy(){closed=true;","    @Override protected void onDestroy(){closed=true;releaseInline(false);")
+# Update legacy offline-only guard to reflect the existing authenticated feed.
+test=root/"tests/media-student-only.test.cjs"
+change(test,"'media_official_v1'","'media-live-','pt_media_page_v1','inlineVideo(','loadDataWithBaseURL(','releaseInline('")
+change(test,r"versionCode 81\s+versionName '1\.1\.1'",r"versionCode 84\s+versionName '1\.1\.4'")
 print("1.1.4 media: raw YouTube IDs supported, inline official player and feed status")
