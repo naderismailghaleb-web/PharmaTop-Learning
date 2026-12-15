@@ -1,4 +1,4 @@
-name: Build PharmaTop Learning 1.1.4 Test
+name: Build PharmaTop Learning 1.1.5 Test
 
 on:
   workflow_dispatch:
@@ -7,6 +7,7 @@ on:
     paths:
       - 'student-patches/**'
       - 'build-support/v114_media_player.py'
+      - 'build-support/v115_reels.patch'
       - '.github/workflows/build-learning-v112.yml'
 
 permissions:
@@ -36,6 +37,7 @@ jobs:
           cp student-patches/LiveContentActivity.java source/PharmaTop-Learning/app/src/main/java/co/pharmatop/learning/
           python3 student-patches/v113_live_content.py source/PharmaTop-Learning
           python3 build-support/v114_media_player.py source/PharmaTop-Learning
+          patch -d source/PharmaTop-Learning -p1 < build-support/v115_reels.patch
 
       - name: Run student regression tests
         working-directory: source/PharmaTop-Learning
@@ -100,6 +102,6 @@ jobs:
       - name: Upload Signed APK
         uses: actions/upload-artifact@v6
         with:
-          name: PharmaTop-Learning-v1.1.4-Test-Signed-APK
+          name: PharmaTop-Learning-v1.1.5-Test-Signed-APK
           path: PharmaTop-Learning.apk
           if-no-files-found: error
