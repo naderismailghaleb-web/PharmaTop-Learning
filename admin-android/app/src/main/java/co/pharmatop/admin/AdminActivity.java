@@ -55,6 +55,7 @@ public final class AdminActivity extends Activity {
     c=(HttpsURLConnection)new URL(ROOT+path).openConnection();c.setInstanceFollowRedirects(false);c.setRequestMethod(method);c.setConnectTimeout(20000);c.setReadTimeout(30000);
     c.setRequestProperty("apikey",API);if(token!=null&&!token.isEmpty())c.setRequestProperty("Authorization","Bearer "+token);
     c.setRequestProperty("Accept","application/json");
+    if(binary)c.setRequestProperty("x-upsert","false");
     if(path.startsWith("/rest/v1/")&&(method.equals("POST")||method.equals("PATCH")||method.equals("DELETE")))c.setRequestProperty("Prefer","return=representation,resolution=merge-duplicates");
     if(!method.equals("GET")&&!method.equals("DELETE")){
       byte[] data=binary?Base64.decode(body,Base64.DEFAULT):body.getBytes(StandardCharsets.UTF_8);
