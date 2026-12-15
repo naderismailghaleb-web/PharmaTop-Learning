@@ -36,6 +36,10 @@ public final class AdminActivity extends Activity {
     }
   });
   view.setWebChromeClient(new WebChromeClient(){
+   @Override public boolean onJsConfirm(WebView w,String url,String message,JsResult result){
+     new android.app.AlertDialog.Builder(AdminActivity.this).setMessage(message).setPositiveButton("تأكيد",(d,i)->result.confirm()).setNegativeButton("إلغاء",(d,i)->result.cancel()).setOnCancelListener(d->result.cancel()).show();return true;
+   }
+
    @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
     if(fileCallback!=null)fileCallback.onReceiveValue(null);fileCallback=cb;
     try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","application/pdf"});i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);startActivityForResult(i,21);return true;}catch(Exception e){fileCallback.onReceiveValue(null);fileCallback=null;return false;}
