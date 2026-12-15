@@ -1,0 +1,115 @@
+name: Build PharmaTop Learning 1.1.8 XP review (artifact only)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['integration/xp-full-v118']
+    paths:
+      - 'build-support/v118_xp_account.py'
+      - '.github/workflows/build-learning-v118-review.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract Android project
+        run: |
+          unzip -q PharmaTop_Learning_Source.zip -d source
+          test -f source/PharmaTop-Learning/settings.gradle
+          test "$(git hash-object PharmaTop_Learning_Source.zip)" = '5b21d93b30d839b357482621de75f6a808b6f8dd'
+          python3 student-patches/v112_arena_sync.py source/PharmaTop-Learning
+          cp student-patches/LiveContentActivity.java source/PharmaTop-Learning/app/src/main/java/co/pharmatop/learning/
+          python3 student-patches/v113_live_content.py source/PharmaTop-Learning
+          python3 build-support/v114_media_player.py source/PharmaTop-Learning
+          patch -d source/PharmaTop-Learning -p1 < build-support/v115_reels.patch
+          patch -d source/PharmaTop-Learning -p1 < build-support/v116_avatar.patch
+          patch -d source/PharmaTop-Learning -p1 < build-support/v117_account_plan.patch
+          python3 build-support/v118_xp_account.py source/PharmaTop-Learning
+
+      - name: Run student regression tests
+        working-directory: source/PharmaTop-Learning
+        run: |
+          node --check app/src/main/assets/arena.js
+          node --check app/src/main/assets/offline-sync.js
+          node tests/offline.test.cjs
+          node tests/v069-offline-sync.test.cjs
+          node tests/v086-avatar-studio.test.cjs
+          node tests/v087-arena.test.cjs
+          node tests/v088-arena-profile.test.cjs
+          node tests/v097-rx-free-trial.test.cjs
+          node tests/v105-local-xp.test.cjs
+          node tests/v117-account-plan.test.cjs
+          node tests/v118-xp-account.test.cjs
+          node tests/v098-challenge-hub.test.cjs
+          mkdir -p "$RUNNER_TEMP/media-test"
+          javac -d "$RUNNER_TEMP/media-test" app/src/main/java/co/pharmatop/learning/MediaRules.java tests/MediaRulesTest.java
+          java -cp "$RUNNER_TEMP/media-test" co.pharmatop.learning.MediaRulesTest
+          node tests/media-student-only.test.cjs
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.13'
+
+      - name: Build Release APK
+        working-directory: source/PharmaTop-Learning
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Sign Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          KEYSTORE="$RUNNER_TEMP/PharmaTop-Learning.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          APK="source/PharmaTop-Learning/app/build/outputs/apk/release/app-release-unsigned.apk"
+
+          "$TOOLS/zipalign" -P 16 -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+
+          "$TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out PharmaTop-Learning.apk \
+            "$RUNNER_TEMP/aligned.apk"
+
+          "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
+          grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
+          "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='88' versionName='1.1.8'"
+
+      - name: Upload Signed APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: PharmaTop-Learning-v1.1.8-XP-Review-Signed-APK
+          path: PharmaTop-Learning.apk
+          if-no-files-found: error
+
