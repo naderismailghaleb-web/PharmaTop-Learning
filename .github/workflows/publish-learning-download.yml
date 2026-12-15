@@ -1,0 +1,55 @@
+name: Publish verified Learning 1.1.6 beta APK
+on:
+  workflow_dispatch:
+  push:
+    branches: ['distribution/learning-download']
+    paths: ['.github/workflows/publish-learning-download.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: learning-release-1-1-6
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TAG: learning-v1.1.6-beta
+      SOURCE: fbbd7f150d1508321f6fbf4fd9539d38d1841126
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Verify immutable source build
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/49640322342" --jq '.head_sha + " " + .conclusion' | grep -Fx "$SOURCE success"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/16925703513" --jq '.name + " " + (.expired|tostring)' | grep -Fx 'PharmaTop-Learning-v1.1.6-Test-Signed-APK false'
+      - uses: actions/download-artifact@v6
+        with:
+          name: PharmaTop-Learning-v1.1.6-Test-Signed-APK
+          run-id: 49640322342
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: verified-apk
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools build-tools;35.0.0'
+      - name: Validate package and signer
+        run: |
+          set -euo pipefail
+          cd verified-apk
+          test -f PharmaTop-Learning.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee signer.txt
+          grep -F 'Signer #1 certificate SHA-256 digest: 30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' signer.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging PharmaTop-Learning.apk | grep -F "name='co.pharmatop.learning' versionCode='86' versionName='1.1.6'"
+          sha256sum PharmaTop-Learning.apk > PharmaTop-Learning.apk.sha256
+      - name: Publish only student APK and checksum
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release exists, not overwriting immutable student release."; exit 1
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --prerelease \
+            --title "PharmaTop Learning 1.1.6 — Public Beta" \
+            --notes "Official signed student APK for Android testing. Version 1.1.6 (86). This is a public beta, not the final general release. Install only from the official PharmaTop download page; keep Play Protect enabled. The SHA-256 checksum is included. Support: pharmatop.co." \
+            verified-apk/PharmaTop-Learning.apk verified-apk/PharmaTop-Learning.apk.sha256
