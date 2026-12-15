@@ -1,0 +1,97 @@
+name: Build PharmaTop Learning 1.1.2 Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['integration/student-arena-sync-v112']
+    paths:
+      - 'student-patches/**'
+      - '.github/workflows/build-learning-v112.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extract Android project
+        run: |
+          unzip -q PharmaTop_Learning_Source.zip -d source
+          test -f source/PharmaTop-Learning/settings.gradle
+          test "$(git hash-object PharmaTop_Learning_Source.zip)" = '5b21d93b30d839b357482621de75f6a808b6f8dd'
+          python3 student-patches/v112_arena_sync.py source/PharmaTop-Learning
+
+      - name: Run student regression tests
+        working-directory: source/PharmaTop-Learning
+        run: |
+          node --check app/src/main/assets/arena.js
+          node --check app/src/main/assets/offline-sync.js
+          node tests/offline.test.cjs
+          node tests/v069-offline-sync.test.cjs
+          node tests/v087-arena.test.cjs
+          node tests/v088-arena-profile.test.cjs
+          node tests/v097-rx-free-trial.test.cjs
+          node tests/v105-local-xp.test.cjs
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.13'
+
+      - name: Build Release APK
+        working-directory: source/PharmaTop-Learning
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Sign Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          KEYSTORE="$RUNNER_TEMP/PharmaTop-Learning.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          APK="source/PharmaTop-Learning/app/build/outputs/apk/release/app-release-unsigned.apk"
+
+          "$TOOLS/zipalign" -P 16 -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+
+          "$TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out PharmaTop-Learning.apk \
+            "$RUNNER_TEMP/aligned.apk"
+
+          "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk
+
+      - name: Upload Signed APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: PharmaTop-Learning-v1.1.2-Test-Signed-APK
+          path: PharmaTop-Learning.apk
+          if-no-files-found: error
