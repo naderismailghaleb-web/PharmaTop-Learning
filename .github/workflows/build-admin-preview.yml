@@ -25,16 +25,18 @@ jobs:
         with:
           gradle-version: '8.13'
       - name: Check JS syntax
-        run: node --check admin-android/app/src/main/assets/admin.js
+        run: |
+          node --check admin-android/app/src/main/assets/admin.js
+          node admin-android/tests/media-links.test.cjs
       - name: Build debug preview
         working-directory: admin-android
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK signature
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose admin-android/app/build/outputs/apk/debug/app-debug.apk
-          cp admin-android/app/build/outputs/apk/debug/app-debug.apk PharmaTop-Admin-Preview.apk
+          cp admin-android/app/build/outputs/apk/debug/app-debug.apk PharmaTop-Admin-v0.6.0-Preview.apk
       - uses: actions/upload-artifact@v6
         with:
-          name: PharmaTop-Admin-Preview
-          path: PharmaTop-Admin-Preview.apk
+          name: PharmaTop-Admin-v0.6.0-Preview
+          path: PharmaTop-Admin-v0.6.0-Preview.apk
           if-no-files-found: error
