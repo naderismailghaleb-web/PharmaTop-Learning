@@ -1,4 +1,4 @@
-name: Build PharmaTop Learning 1.1.3 Test
+name: Build PharmaTop Learning 1.1.4 Test
 
 on:
   workflow_dispatch:
@@ -6,6 +6,7 @@ on:
     branches: ['integration/student-arena-sync-v112']
     paths:
       - 'student-patches/**'
+      - 'build-support/v114_media_player.py'
       - '.github/workflows/build-learning-v112.yml'
 
 permissions:
@@ -34,6 +35,7 @@ jobs:
           python3 student-patches/v112_arena_sync.py source/PharmaTop-Learning
           cp student-patches/LiveContentActivity.java source/PharmaTop-Learning/app/src/main/java/co/pharmatop/learning/
           python3 student-patches/v113_live_content.py source/PharmaTop-Learning
+          python3 build-support/v114_media_player.py source/PharmaTop-Learning
 
       - name: Run student regression tests
         working-directory: source/PharmaTop-Learning
@@ -46,6 +48,10 @@ jobs:
           node tests/v088-arena-profile.test.cjs
           node tests/v097-rx-free-trial.test.cjs
           node tests/v105-local-xp.test.cjs
+          mkdir -p "$RUNNER_TEMP/media-test"
+          javac -d "$RUNNER_TEMP/media-test" app/src/main/java/co/pharmatop/learning/MediaRules.java tests/MediaRulesTest.java
+          java -cp "$RUNNER_TEMP/media-test" co.pharmatop.learning.MediaRulesTest
+          node tests/media-student-only.test.cjs
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -94,6 +100,6 @@ jobs:
       - name: Upload Signed APK
         uses: actions/upload-artifact@v6
         with:
-          name: PharmaTop-Learning-v1.1.3-Test-Signed-APK
+          name: PharmaTop-Learning-v1.1.4-Test-Signed-APK
           path: PharmaTop-Learning.apk
           if-no-files-found: error
