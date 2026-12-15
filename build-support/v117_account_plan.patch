@@ -277,3 +277,14 @@
 +assert(app.includes('window.ptOffline.owner?.()===learningUid'));
 +assert(app.includes('uid!==learningUid||uid!==window.ptAccountUid'));
 +console.log('PASS: Plus upgrade with pending Free events, reload, 300 XP isolated from a second account, UID-bound sync, delayed response rejected, conservative downgrade.');
+--- a/tests/media-student-only.test.cjs
++++ b/tests/media-student-only.test.cjs
+@@ -2,7 +2,7 @@
+ const s=fs.readFileSync('app/src/main/java/co/pharmatop/learning/MediaActivity.java','utf8');
+ for(const x of ['استيراد','previewOptions','ACTION_OPEN_DOCUMENT','onActivityResult','media_pilot_v1','media_preview_v2','persist(JSONObject','إزالة المحتوى المحلي'])assert(!s.includes(x),`student must not expose ${x}`);
+ for(const x of ['media_student_v1','media-live-','pt_media_page_v1','inlineVideo(','loadDataWithBaseURL(','releaseInline(','لا يوجد محتوى متاح حاليًا','لا توجد محفوظات','void gallery(','void play(','void share(','void post(','like:','saved:'])assert(s.includes(x),`preserve ${x}`);
+-assert(/versionCode 86\s+versionName '1\.1\.6'/.test(fs.readFileSync('app/build.gradle','utf8')));
++assert(/versionCode 87\s+versionName '1\.1\.7'/.test(fs.readFileSync('app/build.gradle','utf8')));
+ assert(/android:name="\.MediaActivity" android:exported="false"/.test(fs.readFileSync('app/src/main/AndroidManifest.xml','utf8')));
+ for(const x of ['autoEligible(area,total,true)','if(isReel){reelSlots.put','e.target.mute();e.target.playVideo()','plugins/video.php','www.instagram.com/embed.js','setMediaPlaybackRequiresUserGesture(!automatic)','inlinePlayer=null','reelSlots.clear()'])assert(s.includes(x), 'reel source contract '+x);
+ console.log('PASS student-only Media source guards (no preview import, isolated cache, retained reader)');
