@@ -21,4 +21,6 @@ change(assets/"arena.js","root.ptArenaOpen=()=>","root.ptArenaRefreshXP=()=>{las
 change(root/"app/src/main/java/co/pharmatop/learning/PharmaAuth.java","if(data.optBoolean(\"accepted\",false)&&m.optBoolean(\"lastBatch\",false)&&acknowledged!=null&&acknowledged.length()==events.length()){","if(data.optBoolean(\"accepted\",false)&&m.optBoolean(\"lastBatch\",false)&&acknowledged!=null&&acknowledged.length()==events.length()&&(!data.has(\"progress\")||!data.has(\"mastered\"))){")
 change(root/"tests/v097-rx-free-trial.test.cjs","/PT_FREE_RX_TRIAL=true/","/PT_FREE_RX_TRIAL=false/")
 change(root/"tests/v097-rx-free-trial.test.cjs","/PT_OFFLINE_SYNC_ENABLED=false/","/PT_OFFLINE_SYNC_ENABLED=true/")
+change(root/"tests/v097-rx-free-trial.test.cjs","/لا تُحتسب XP/","/دون نقاط XP/")
+change(root/"tests/v097-rx-free-trial.test.cjs","/لم تُضف صور/","/لا توجد وصفات متاحة/")
 print("Code-82 overlay applied to code-81 source; scope: verified replay and arena readback.")
