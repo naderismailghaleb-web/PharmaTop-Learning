@@ -36,3 +36,6 @@ const native=fs.readFileSync(path.join(__dirname,'../app/src/main/java/co/pharma
 assert(native.includes('x.optInt("xp_awarded",0)'));assert(!native.includes('لا تُمنح XP لهذه الحالات بعد'));
 console.log('PASS: account-owned completion, in-progress attempt retained across plan change, no cross-account XP, live Rx reward UI.');
 """,encoding='utf-8')
+
+# Retain the media regression assertions and update only the expected release version.
+change(root/'tests/media-student-only.test.cjs',r"versionCode 87\s+versionName '1\.1\.7'",r"versionCode 88\s+versionName '1\.1\.8'")
