@@ -545,7 +545,7 @@
 +    static ImageView icon(Context c,int res){
 +        ImageView v=new ImageView(c);v.setImageResource(res);v.setScaleType(ImageView.ScaleType.FIT_CENTER);v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 +        ObjectAnimator y=ObjectAnimator.ofFloat(v,View.TRANSLATION_Y,0f,-6*c.getResources().getDisplayMetrics().density,0f);
-+        ObjectAnimator r=ObjectAnimator.ofFloat(v,View.ROTATION,-5f,6f,-5f);y.setRepeatCount(Animator.INFINITE);r.setRepeatCount(Animator.INFINITE);
++        ObjectAnimator r=ObjectAnimator.ofFloat(v,View.ROTATION,-5f,6f,-5f);y.setRepeatCount(ValueAnimator.INFINITE);r.setRepeatCount(ValueAnimator.INFINITE);
 +        AnimatorSet set=new AnimatorSet();set.playTogether(y,r);set.setDuration(2600);set.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
 +        v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View view){if(android.os.Build.VERSION.SDK_INT<26||ValueAnimator.areAnimatorsEnabled())set.start();}public void onViewDetachedFromWindow(View view){set.cancel();}});
 +        return v;
