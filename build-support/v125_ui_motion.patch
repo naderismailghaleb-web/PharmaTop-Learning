@@ -835,7 +835,7 @@
      private PharmaAuth auth;
      private JSONObject pendingAuth;
      private FrameLayout frame;
-+    private LinearLayout welcome; private long welcomeStart; private boolean welcomeReady;
++    private LinearLayout welcome; private long welcomeStart; private boolean welcomeReady,welcomeSkip;
      private TextView learnButton, siteButton;
      private LinearLayout root, nav, navHost;
      private boolean darkTheme = false;
@@ -913,10 +913,10 @@
 +        TextView ar=new TextView(this);ar.setText("أهلًا بك في");ar.setTextSize(28);ar.setTextColor(Color.WHITE);ar.setGravity(Gravity.CENTER);try{ar.setTypeface(Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf"));}catch(Exception ignored){}welcome.addView(ar);
 +        TextView name=new TextView(this);name.setText("PharmaTop Learning");name.setTextSize(26);name.setTypeface(Typeface.DEFAULT_BOLD);name.setTextColor(0xff91dcb5);name.setGravity(Gravity.CENTER);welcome.addView(name);
 +        TextView hint=new TextView(this);hint.setText("فارمي معك في كل خطوة");hint.setTextSize(16);hint.setTextColor(0xffd6ece3);hint.setGravity(Gravity.CENTER);welcome.addView(hint);
-+        Button go=new Button(this);go.setText("متابعة");go.setAllCaps(false);go.setTextColor(navy);GradientDrawable bg=new GradientDrawable();bg.setColor(green);bg.setCornerRadius(dp(15));go.setBackground(bg);go.setOnClickListener(v->{if(welcomeReady)dismissWelcome();});LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(52));gp.topMargin=dp(20);welcome.addView(go,gp);
++        Button go=new Button(this);go.setText("متابعة  ←");go.setContentDescription("متابعة وتخطي الترحيب");go.setAllCaps(false);go.setTextColor(navy);go.setTextSize(19);try{go.setTypeface(Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf"));}catch(Exception ignored){}GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff96e2b8,green});bg.setCornerRadius(dp(19));bg.setStroke(dp(1),0xffbbedce);go.setElevation(dp(5));go.setBackground(new RippleDrawable(ColorStateList.valueOf(0x331f3e52),bg,null));go.setOnClickListener(v->{welcomeSkip=true;v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);if(welcomeReady)dismissWelcome();else{go.setText("جارٍ فتح التطبيق…");go.setEnabled(false);}});LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(57));gp.topMargin=dp(20);welcome.addView(go,gp);
 +        frame.addView(welcome,new FrameLayout.LayoutParams(-1,-1));navHost.setVisibility(View.GONE);
 +    }
-+    private void finishWelcomeWhenReady(){if(welcome==null||!welcomeReady)return;long remaining=Math.max(0,3200-(android.os.SystemClock.elapsedRealtime()-welcomeStart));frame.postDelayed(()->{if(!isDestroyed()&&welcomeReady)dismissWelcome();},remaining);}
++    private void finishWelcomeWhenReady(){if(welcome==null||!welcomeReady)return;long remaining=welcomeSkip?0:Math.max(0,3200-(android.os.SystemClock.elapsedRealtime()-welcomeStart));frame.postDelayed(()->{if(!isDestroyed()&&welcomeReady)dismissWelcome();},remaining);}
 +    private void dismissWelcome(){if(welcome==null)return;frame.removeView(welcome);welcome=null;navHost.setVisibility(showingSite||!hubReady?View.VISIBLE:View.GONE);applyNativeTheme(darkTheme);
 +        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!getPreferences(MODE_PRIVATE).getBoolean("notificationPermissionAsked",false)){getPreferences(MODE_PRIVATE).edit().putBoolean("notificationPermissionAsked",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},411);}
      }
