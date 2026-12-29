@@ -1,0 +1,175 @@
+name: Build PharmaTop Integrated UI and Feedback Sound (encrypted delivery)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['integration/hub-v133-final-feedback-encrypted']
+    paths:
+      - 'build-support/v118_hub_ui.patch'
+      - 'build-support/v118_hub_assets.zip'
+      - 'build-support/v125_ui_motion.patch'
+      - 'build-support/v126_brand_gradient_increment.patch'
+      - 'build-support/v133_personal_envelope.part*'
+      - 'build-support/v133_personal_wrapped_key.bin'
+      - 'build-support/PrivateBuildEnvelope.java'
+      - 'build-support/v125_sound.part*'
+      - 'build-support/v124_launcher.part*'
+      - 'build-support/v120_hub_test.py'
+      - '.github/workflows/build-hub-v133-final-feedback-encrypted.yml'
+      - 'build-support/v118_hub_test.py'
+      - '.github/workflows/build-hub-v118-test.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Prepare encrypted private build input
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEYSTORE="$RUNNER_TEMP/private-envelope.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          javac -d "$RUNNER_TEMP" build-support/PrivateBuildEnvelope.java
+          java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/v133_personal_wrapped_key.bin "$RUNNER_TEMP/pt-envelope.key"
+          cat build-support/v133_personal_envelope.part* > "$RUNNER_TEMP/pt-envelope.bin"
+          java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/pt-envelope.bin" "$RUNNER_TEMP/v127_otc500_personal_test.zip"
+
+      - name: Extract Android project
+        run: |
+          unzip -q PharmaTop_Learning_Source.zip -d source
+          test -f source/PharmaTop-Learning/settings.gradle
+          test "$(git hash-object PharmaTop_Learning_Source.zip)" = '5b21d93b30d839b357482621de75f6a808b6f8dd'
+          python3 student-patches/v112_arena_sync.py source/PharmaTop-Learning
+          cp student-patches/LiveContentActivity.java source/PharmaTop-Learning/app/src/main/java/co/pharmatop/learning/
+          python3 student-patches/v113_live_content.py source/PharmaTop-Learning
+          python3 build-support/v114_media_player.py source/PharmaTop-Learning
+          patch -d source/PharmaTop-Learning -p1 < build-support/v115_reels.patch
+          patch -d source/PharmaTop-Learning -p1 < build-support/v116_avatar.patch
+          patch -d source/PharmaTop-Learning -p1 < build-support/v117_account_plan.patch
+          patch -d source/PharmaTop-Learning -p1 < build-support/v118_hub_ui.patch
+          unzip -q build-support/v118_hub_assets.zip -d source/PharmaTop-Learning
+          python3 build-support/v118_hub_test.py source/PharmaTop-Learning
+          patch -d source/PharmaTop-Learning -p1 < build-support/v125_ui_motion.patch
+          cat build-support/v124_launcher.part* > "$RUNNER_TEMP/v124_launcher.zip"
+          unzip -qo "$RUNNER_TEMP/v124_launcher.zip" -d source/PharmaTop-Learning
+          cat build-support/v125_sound.part* > "$RUNNER_TEMP/v125_sound.zip"
+          unzip -qo "$RUNNER_TEMP/v125_sound.zip" -d source/PharmaTop-Learning
+          patch -d source/PharmaTop-Learning -p1 < build-support/v126_brand_gradient_increment.patch
+          python3 build-support/v120_hub_test.py source/PharmaTop-Learning
+          unzip -qo "$RUNNER_TEMP/v127_otc500_personal_test.zip" -d source/PharmaTop-Learning
+
+      - name: Run student regression tests
+        working-directory: source/PharmaTop-Learning
+        run: |
+          node --check app/src/main/assets/pt-hub/hub.js
+          node --check app/src/main/assets/app.js
+          node --check app/src/main/assets/arena.js
+          node --check app/src/main/assets/offline-sync.js
+          node tests/offline.test.cjs
+          node tests/v069-offline-sync.test.cjs
+          node tests/v086-avatar-studio.test.cjs
+          node tests/v087-arena.test.cjs
+          node tests/v120-training-gate.test.cjs
+          node --check app/src/main/assets/account.js
+          node --check app/src/main/assets/term-cards.js
+          node --check app/src/main/assets/notifications.js
+          node tests/v072-terminology.test.cjs
+          node tests/restored-sple-terms.test.cjs
+          node tests/v088-arena-profile.test.cjs
+          node tests/v097-rx-free-trial.test.cjs
+          node tests/v105-local-xp.test.cjs
+          node tests/v117-account-plan.test.cjs
+          mkdir -p "$RUNNER_TEMP/media-test"
+          javac -d "$RUNNER_TEMP/media-test" app/src/main/java/co/pharmatop/learning/MediaRules.java tests/MediaRulesTest.java
+          java -cp "$RUNNER_TEMP/media-test" co.pharmatop.learning.MediaRulesTest
+          node tests/media-student-only.test.cjs
+          node tests/v126-brand-gradient.test.cjs
+          node tests/v128-otc500-personal.test.cjs
+          node tests/v129-avatar-studio-options.test.cjs
+          node tests/v130-interface-corrections.test.cjs
+          node tests/avatar-v2-sync.test.cjs
+          node tests/v131-firebase-notifications.test.cjs
+          node tests/v132-no-auto-settings.test.cjs
+          node tests/v102-pharmy-feedback.test.cjs
+          node tests/v133-sound-cues.test.cjs
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.13'
+
+      - name: Build Release APK
+        working-directory: source/PharmaTop-Learning
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Sign Release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          KEYSTORE="$RUNNER_TEMP/PharmaTop-Learning.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          APK="source/PharmaTop-Learning/app/build/outputs/apk/release/app-release-unsigned.apk"
+
+          "$TOOLS/zipalign" -P 16 -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+
+          "$TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out PharmaTop-Learning.apk \
+            "$RUNNER_TEMP/aligned.apk"
+
+          "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
+          grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
+          "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='101' versionName='1.3.1'"
+
+      - name: Encrypt signed APK for private delivery
+        run: |
+          set -euo pipefail
+          umask 077
+          java -cp "$RUNNER_TEMP" PrivateBuildEnvelope encrypt "$RUNNER_TEMP/pt-envelope.key" PharmaTop-Learning.apk PharmaTop-Learning.apk.enc
+          rm -f "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v127_otc500_personal_test.zip" PharmaTop-Learning.apk
+
+      - name: Upload Encrypted Signed APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: PharmaTop-Learning-V133-Encrypted-APK
+          path: PharmaTop-Learning.apk.enc
+          if-no-files-found: error
+
