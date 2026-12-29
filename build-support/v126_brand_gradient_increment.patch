@@ -1,0 +1,319 @@
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -1,4 +1,4 @@
+-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://ldjhohgzrrawbnigzlyg.supabase.co; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>PharmaTop</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="pt-hub/hub.css"></head><body><div id="ambientBackground" aria-hidden="true"><i></i><i></i><i></i><div class="pt-floating-chem" aria-hidden="true"><span class="chem-a"><img src="pt-hub/icons/outline-molecule.svg" alt=""></span><span class="chem-b"><img src="pt-hub/icons/outline-blister.svg" alt=""></span><span class="chem-c"><img src="pt-hub/icons/outline-ring.svg" alt=""></span><span class="chem-d"><img src="pt-hub/icons/outline-capsule.svg" alt=""></span><span class="chem-e"><img src="pt-hub/icons/outline-molecule.svg" alt=""></span><span class="chem-f"><img src="pt-hub/icons/outline-blister.svg" alt=""></span></div></div><b id="ambientTouch" aria-hidden="true"></b><main><header><img class="brand" src="logo.webp" alt="PharmaTop"><div class="header-actions"><div class="pt-header-count" title="الاستمرارية: أيام متتالية"><img src="pt-hub/icons/flame.svg" alt=""><b id="streak" dir="ltr">—</b><small>الاستمرار</small></div><div class="pt-header-count" title="إجمالي أيام التدريب"><img src="pt-hub/icons/calendar.svg" alt=""><b id="headerDays" dir="ltr">—</b><small>أيام التدريب</small></div><button class="theme bell" id="bell" aria-label="الإشعارات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="unreadBadge" hidden>0</span></button><button type="button" class="theme account-shortcut" id="accountShortcut" aria-label="الحساب والإعدادات" title="الحساب والإعدادات"><span id="headerAvatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><b class="pt-header-level" dir="ltr">LV <span id="completed">—</span></b></button></div></header><div id="ptSheetBackdrop" hidden aria-hidden="true"></div><div id="heartsPanel" class="glass hearts-panel" hidden><div class="pt-sheet-grip" aria-hidden="true"></div><button id="ptSheetClose" class="secondary compact" type="button" aria-label="إغلاق تفاصيل الأرواح">إغلاق ×</button><div class="hearts-line"><div><strong id="heartLabel">الأرواح</strong><div id="heartIcons" class="heart-icons" aria-hidden="true"></div></div><div class="heart-balance"><b id="heartCount" dir="ltr">—</b><small id="heartTimer" dir="auto"></small></div></div><p id="heartMessage" role="status"></p><div id="heartPharmy" class="pharmy-mood" hidden><div class="pharmy-mood-art"><img src="pharmy-poses/restored.webp" alt="فارمي"><span class="pharmy-mood-symbol" aria-hidden="true"></span></div><strong class="pharmy-mood-label"></strong></div><button id="heartRefresh" class="secondary compact">تحديث الرصيد</button></div>
++<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://ldjhohgzrrawbnigzlyg.supabase.co; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>PharmaTop</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="pt-hub/hub.css"><link rel="stylesheet" href="pt-hub/brand-gradient.css"></head><body><div id="ambientBackground" aria-hidden="true"><i></i><i></i><i></i><div class="pt-floating-chem" aria-hidden="true"><span class="chem-a"><img src="pt-hub/icons/outline-molecule.svg" alt=""></span><span class="chem-b"><img src="pt-hub/icons/outline-blister.svg" alt=""></span><span class="chem-c"><img src="pt-hub/icons/outline-ring.svg" alt=""></span><span class="chem-d"><img src="pt-hub/icons/outline-capsule.svg" alt=""></span><span class="chem-e"><img src="pt-hub/icons/outline-molecule.svg" alt=""></span><span class="chem-f"><img src="pt-hub/icons/outline-blister.svg" alt=""></span></div></div><b id="ambientTouch" aria-hidden="true"></b><main><header><img class="brand" src="logo.webp" alt="PharmaTop"><div class="header-actions"><div class="pt-header-count" title="الاستمرارية: أيام متتالية"><img src="pt-hub/icons/flame.svg" alt=""><b id="streak" dir="ltr">—</b><small>الاستمرار</small></div><div class="pt-header-count" title="إجمالي أيام التدريب"><img src="pt-hub/icons/calendar.svg" alt=""><b id="headerDays" dir="ltr">—</b><small>أيام التدريب</small></div><button class="theme bell" id="bell" aria-label="الإشعارات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="unreadBadge" hidden>0</span></button><button type="button" class="theme account-shortcut" id="accountShortcut" aria-label="الحساب والإعدادات" title="الحساب والإعدادات"><span id="headerAvatar" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></span><b class="pt-header-level" dir="ltr">LV <span id="completed">—</span></b></button></div></header><div id="ptSheetBackdrop" hidden aria-hidden="true"></div><div id="heartsPanel" class="glass hearts-panel" hidden><div class="pt-sheet-grip" aria-hidden="true"></div><button id="ptSheetClose" class="secondary compact" type="button" aria-label="إغلاق تفاصيل الأرواح">إغلاق ×</button><div class="hearts-line"><div><strong id="heartLabel">الأرواح</strong><div id="heartIcons" class="heart-icons" aria-hidden="true"></div></div><div class="heart-balance"><b id="heartCount" dir="ltr">—</b><small id="heartTimer" dir="auto"></small></div></div><p id="heartMessage" role="status"></p><div id="heartPharmy" class="pharmy-mood" hidden><div class="pharmy-mood-art"><img src="pharmy-poses/restored.webp" alt="فارمي"><span class="pharmy-mood-symbol" aria-hidden="true"></span></div><strong class="pharmy-mood-label"></strong></div><button id="heartRefresh" class="secondary compact">تحديث الرصيد</button></div>
+ <section id="path" class="pt-hub-section"><div class="pt-balance-row"><button class="pt-balance" id="ptHubHearts" aria-label="الأرواح، عرض التفاصيل"><img src="pt-hub/icons/heart.svg" alt=""><span><small id="ptHubHeartLabel">الأرواح</small><b id="ptHubHeartCount" dir="ltr">—</b></span></button><div class="pt-balance"><img src="pt-hub/icons/balance.svg" alt=""><span><small>الرصيد</small><b dir="ltr"><span id="xp">—</span> XP</b><small id="xpLocalNote">نقاط الخبرة XP</small></span></div></div><div class="pt-greeting pt-slogan"><h1>PharmaTop</h1><p>التعليم الدوائي كما تحب أن تراه</p></div><button type="button" data-open="fieldhub" class="pt-hub-main"><div class="pt-hub-copy"><span class="pt-badge">خطوتك التالية</span><h2>ميدان فارمي</h2><p>تعلّم · تدرّب · نافس</p><span class="pt-hub-action">ادخل الميدان ←</span></div><div class="pt-hub-farm"><img id="ptHubFarmy" src="pt-hub/welcome-still.webp" alt="فارمي يرحب بك"><img class="pt-deco a" src="pt-hub/icons/spark.svg" alt=""><img class="pt-deco b" src="pt-hub/icons/capsule.svg" alt=""><img class="pt-deco c" src="pt-hub/icons/molecule.svg" alt=""></div></button><button class="pt-hub-card pt-media" data-open="mediahub"><div><h2 dir="ltr" class="pt-ltr">PharmaTop Media</h2><p>شاهد · استمع · تعلّم</p><span>استكشف المحتوى ‹</span></div><img src="pt-hub/icons/media.svg" alt=""></button><button class="pt-hub-card pt-library" data-open="libraryhub"><div><h2>مكتبة <bdi dir="ltr">PharmaTop</bdi></h2><p>الأدوية · المراجع · أدوات البحث</p><span>افتح المكتبة ‹</span></div><img src="pt-hub/icons/library.svg" alt=""></button><button class="pt-hub-card pt-website" id="ptHubWebsite" type="button"><div><h2>الموقع الإلكتروني والدورات</h2><p>الدورات التدريبية · الموقع الرسمي</p><span>تصفّح الموقع ‹</span></div><img src="pt-hub/icons/website.svg" alt=""></button><p class="pt-bottom-note">فارمي معك في كل خطوة</p></section><section id="fieldhub" hidden class="pt-hub-section"><div class="pt-section-heading"><img alt="" src="pt-hub/icons/trophy.svg"><h1 class="pt-page-title">ميدان فارمي</h1></div><p class="pt-muted">رحلتك نحو الاحتراف الصيدلاني</p><div class="pt-field-resume"><div><span class="pt-badge">أكمل من حيث توقفت</span><h2>رحلة التعلّم</h2><p>تابع المسار الذي اخترته</p><button id="ptHubResume">استئناف الرحلة ←</button></div><div class="pt-resume-farm"><img class="pt-resume-character" src="pharmy-poses/next.webp" alt="فارمي"><img class="pt-deco a" src="pt-hub/icons/capsule.svg" alt=""><img class="pt-deco b" src="pt-hub/icons/molecule.svg" alt=""><img class="pt-deco c" src="pt-hub/icons/star.svg" alt=""><img class="pt-deco d" src="pt-hub/icons/flask.svg" alt=""></div></div><button class="pt-list" data-open="clinicalsections"><img src="pt-hub/icons/book.svg" alt=""><span><b>رحلة التعلّم</b><small>المسارات والتحديات الدوائية</small></span><span class="pt-chevron">‹</span></button><button class="pt-list" data-open="lab"><img src="pt-hub/icons/flask.svg" alt=""><span><b>التدريب والتحديات</b><small>الصيدلية الافتراضية والروشتات والبورد</small></span><span class="pt-chevron">‹</span></button><button class="pt-list" data-open="arena"><img src="pt-hub/icons/trophy.svg" alt=""><span><b>ساحة المنافسة</b><small>الترتيب والدوريات والإنجازات</small></span><span class="pt-chevron">‹</span></button><button class="pt-list" data-open="legacybank"><img src="pt-hub/icons/cards.svg" alt=""><span><b>تحديات الدورات</b><small>اختبر معرفتك الصيدلانية</small></span><span class="pt-chevron">‹</span></button></section><section id="mediahub" hidden class="pt-hub-section"><div class="pt-section-heading"><img alt="" src="pt-hub/icons/media.svg"><h1 dir="ltr" class="pt-ltr pt-page-title">PharmaTop Media</h1></div><p class="pt-muted">محتوى دوائي مبسّط وملهم</p><div class="pt-subhero pt-media"><div><b>تعلّم في دقائق</b><p>منشورات · فيديوهات · ريلز</p></div><img src="pt-hub/icons/media.svg" alt=""></div><button class="pt-list" id="openMedia"><img src="pt-hub/icons/media.svg" alt=""><span><b>افتح PharmaTop Media</b><small>استكشف الفيديوهات والمنشورات والريلز</small></span><span class="pt-chevron">‹</span></button></section><section id="libraryhub" hidden class="pt-hub-section"><div class="pt-section-heading"><img alt="" src="pt-hub/icons/library.svg"><h1 class="pt-page-title">مكتبة <bdi dir="ltr">PharmaTop</bdi></h1></div><p class="pt-muted">مرجع سريع عندما تحتاج إلى المعلومة</p><div class="pt-subhero pt-library"><div><b>معلومة موثوقة</b><p>البحث المرجعي دون خصم الأرواح</p></div><img src="pt-hub/icons/library.svg" alt=""></div><label class="pt-search-label" for="ptLibrarySearch">بحث عن دواء</label><div class="pt-search-row"><input id="ptLibrarySearch" type="search" placeholder="اسم الدواء…" dir="auto"><button id="ptLibraryFind" aria-label="بحث">بحث</button></div><button class="pt-list" id="openLiveBooks"><img src="pt-hub/icons/library.svg" alt=""><span><b>الكتب والمراجع</b><small>شراء الكتب مستقل عن Plus</small></span><span class="pt-chevron">‹</span></button><button class="pt-list" data-open="drugs"><img src="pt-hub/icons/bottle.svg" alt=""><span><b>موسوعة الأدوية</b><small>الأسماء والمعلومات والمصادر</small></span><span class="pt-chevron">‹</span></button><button class="pt-list" data-open="ddi"><img src="pt-hub/icons/molecule.svg" alt=""><span><b>التداخلات الدوائية</b><small>البحث المرجعي</small></span><span class="pt-chevron">‹</span></button><button class="pt-list" data-open="termcards"><img src="pt-hub/icons/cards.svg" alt=""><span><b>البطاقات والمصطلحات الطبية</b><small>مراجعة وتعلّم</small></span><span class="pt-chevron">‹</span></button><button class="pt-list" data-open="tools"><img src="pt-hub/icons/book.svg" alt=""><span><b>الأدوات الصيدلانية</b><small>مراجع وتدريبات التداخلات</small></span><span class="pt-chevron">‹</span></button></section><section id="morehub" hidden class="pt-hub-section"><div class="pt-section-heading"><img alt="" src="pt-hub/icons/shield.svg"><h1 class="pt-page-title">المزيد</h1></div><p class="pt-muted">إدارة حسابك وتجربتك</p><div class="pt-subhero pt-media"><div><b>حسابك في فارماتوب</b><p>رحلتك وإنجازاتك في مكان واحد</p></div><img class="pt-mascot-small" src="pharmy-poses/correct.webp" alt="فارمي"></div><button class="pt-list" data-open="account"><img src="pt-hub/icons/shield.svg" alt=""><span><b>حسابي والإعدادات</b><small>الملف الشخصي، الاشتراك، المزامنة والمظهر</small></span><span class="pt-chevron">‹</span></button><button class="pt-list" data-open="achievements"><img src="pt-hub/icons/star.svg" alt=""><span><b>إنجازاتي</b><small>النقاط والمستويات والتقدم</small></span><span class="pt-chevron">‹</span></button><button class="pt-list" id="ptHubInbox"><img src="pt-hub/icons/shield.svg" alt=""><span><b>الإشعارات</b><small>الأخبار والتحديثات</small></span><span class="pt-chevron">‹</span></button></section>
+ <section id="arena" hidden><button class="secondary compact" data-open="fieldhub">→ رجوع</button><div class="unit"><small>PharmaTop Arena</small><div class="pt-section-heading"><img src="pt-hub/icons/trophy.svg" alt=""><h1>ساحة المنافسة</h1></div><p>تعلّم، نافس، وتصدّر.</p></div><div class="glass detail"><div class="arena-league-hero"><img id="arenaCurrentBadge" src="pt-hub/icons/league-1.svg" alt=""><div><h2 id="arenaLeague">الدوريات الأسبوعية</h2><p id="arenaRule" class="sub"></p></div></div><div id="arenaPromo" hidden class="arena-promotion"><img id="arenaPromoBadge" alt="" src="pt-hub/icons/league-1.svg"><div><strong id="arenaPromoTitle"></strong><p id="arenaPromoText"></p></div><button type="button" id="arenaPromoClose" class="secondary compact">إغلاق</button></div><p id="arenaPeriod"></p><p id="arenaStatus" role="status" aria-live="polite"></p><button id="arenaJoin" hidden>أوافق وأبدأ التدريب</button><p id="arenaPrivacy" hidden class="sub">بالانضمام توافق على عرض اسم العرض وشخصيتك ونقاط المنافسة، وإجمالي XP والمستوى وعدد أيام النشاط للطلاب في مجموعتك فقط. يمكنك الانسحاب.</p><button id="arenaRefresh" class="secondary compact">تحديث الترتيب</button><div id="arenaOwn" hidden></div><div id="arenaProfile" hidden></div><div id="arenaLoading" hidden aria-hidden="true"><div class="pt-skeleton"></div><div class="pt-skeleton"></div><div class="pt-skeleton"></div></div><div id="arenaRows"></div><button id="arenaLeave" class="secondary" hidden>الانسحاب من المنافسة</button></div></section><section id="clinicalsections" hidden><button class="secondary compact" data-open="fieldhub">→ رجوع</button><div class="unit"><small>Learning Journey</small><div class="pt-section-heading"><img src="pt-hub/icons/book.svg" alt=""><h1>رحلة التعلّم</h1></div><p>جميع التحديات في مكان واحد.</p></div><div class="hero-actions journey-actions"><button id="resume" class="primary">تابع التعلّم <span>←</span></button><button id="pharmyChallenges" class="pharmy-action">تحديات فارمي <span aria-hidden="true">★</span></button></div><div class="section-title"><h2>أقسام التحديات</h2></div><div id="clinicalTracks"><div id="tracks"></div></div></section><section id="legacybank" hidden><button class="secondary compact" data-open="fieldhub">→ رجوع</button><div class="unit"><small>Courses Challenge</small><div class="pt-section-heading"><img src="pt-hub/icons/cards.svg" alt=""><h1>تحديات الدورات</h1></div><p>مغامرة صيدلانية شاملة — موضوعات متنوعة في كل جولة.</p></div><div class="glass detail"><h2>التحدي الصيدلاني الشامل</h2><p>اختبر معرفتك في الأدوية والعلاجيات وانتقل إلى التحدي التالي.</p><button id="coursesPlay">▶ ابدأ التحدي</button><p id="legacyCount" class="sub" role="status"></p></div></section><section id="track" hidden><button class="secondary compact" id="trackBack">→ العودة للمسارات</button><div class="unit"><small>رحلة فارمي</small><div class="pt-section-heading"><img id="trackHeroIcon" src="pt-hub/icons/book.svg" alt=""><h1 id="trackTitle"></h1></div><p id="trackDescription"></p><progress id="trackProgress" hidden aria-label="تقدم المسار" max="100" value="0"></progress><p id="trackProgressCount" class="sub"></p></div><button id="playChallenge">▶ ابدأ التحدي</button><div id="caseFilters" hidden class="glass detail"><label for="caseSearch">ابحث عن حالة</label><input id="caseSearch" type="search" placeholder="اسم أو موضوع الحالة"><label for="caseCategory">التصنيف</label><select id="caseCategory"></select><p id="casePageInfo" aria-live="polite" class="sub"></p><button id="caseRandom" class="secondary" hidden>العب من نتائج البحث</button></div><h2 class="challenge-list-heading">التحديات</h2><div id="nodes" class="nodes"></div><button id="ptJumpUnit" type="button" class="pt-jump-unit" hidden aria-label="العودة إلى وحدتي الحالية"><span aria-hidden="true">↧</span><small>وحدتي</small></button><p class="sub">محتوى الدروس محفوظ داخل التطبيق، وتُحفظ المحاولات محليًا حتى اعتمادها في حسابك.</p><p class="sub">أكمل كل تحدٍ لفتح التالي. يمكنك إعادة أي تحدٍ سبق إكماله.</p></section>
+ <section id="lesson" hidden><div class="lessonTop"><button id="back" class="secondary compact" aria-label="العودة إلى المسار">→ رجوع</button><progress id="bar" aria-label="تقدم الاختبار" max="5" value="0"></progress></div><div class="glass lessonCard"><p id="counter" class="sub"></p><div id="virtualScene" class="virtual-scene" hidden><div id="virtualAvatar" class="virtual-art"></div><div><strong id="virtualPatient"></strong><p id="virtualStory"></p></div></div><button id="questionLang" class="secondary compact" hidden>العربية / English</button><p id="draftNote" class="sub" hidden>محتوى تعليمي يحتاج تحققًا قبل التطبيق السريري.</p><div id="thinkingPharmy" class="pharmy-thinking"><img src="pharmy-poses/thinking.webp" alt="فارمي يفكر"><span>فكّر في الإجابة</span></div><h2 id="question"></h2><div id="options"></div><div id="answerPharmy" class="pharmy-mood " hidden><div class="pharmy-mood-art"><img src="pharmy.webp" alt="فارمي"><span class="pharmy-mood-symbol" aria-hidden="true"></span><span class="pharmy-spark spark-a" aria-hidden="true">✦</span><span class="pharmy-spark spark-b" aria-hidden="true">✧</span><span class="pharmy-spark spark-c" aria-hidden="true">✦</span></div><strong class="pharmy-mood-label"></strong></div><p id="feedback" aria-live="polite" class="feedback"></p><p id="questionSource" class="sub ddi-source" dir="ltr" hidden></p><button id="gradeRetry" class="secondary" hidden>إعادة المحاولة</button><button id="next" hidden>متابعة</button></div></section>
+--- /dev/null
++++ b/app/src/main/assets/pt-hub/brand-gradient.css
+@@ -0,0 +1,70 @@
++/* PharmaTop identity, 70% neutral base + 30% restrained botanical/warm accents.
++   Loaded last; status colours and user-selected avatar colours remain semantic. */
++:root{
++  --pt-brand-navy:#1f3e52;--pt-brand-green:#59bb8d;--pt-brand-orange:#f3ad48;--pt-brand-bronze:#a77c58;
++  --ink:#1f3e52;--muted:#465b65;--pt-navy:#1f3e52;--pt-muted:#465b65;--pt-deep:#17694e;
++  --pt-bg:#fff;--pt-card:#fff;--pt-line:#dce7e1;--glass:rgba(255,255,255,.91);--edge:#dce7e1;
++  --shadow:0 8px 24px #1f3e5212,inset 0 1px 0 #ffffff;
++  --pt-page-gradient:linear-gradient(145deg,#ffffff 0%,#ffffff 70%,#e2f3e9 82%,#efdfd1 93%,#fbe0bd 100%);
++  --pt-surface-gradient:linear-gradient(145deg,#ffffff 0%,#ffffff 70%,#eaf5ee 85%,#f9ebdc 100%);
++  --pt-green-gradient:linear-gradient(145deg,#ffffff 0%,#ffffff 70%,#e1f3e8 86%,#bfe5cf 100%);
++  --pt-warm-gradient:linear-gradient(145deg,#ffffff 0%,#ffffff 70%,#f3e7da 85%,#f8dcb5 100%);
++  --pt-blue-gradient:linear-gradient(145deg,#ffffff 0%,#ffffff 70%,#e4edf1 86%,#dae5e2 100%);
++  --pt-action-gradient:linear-gradient(145deg,#c1ecd2 0%,#7fcda3 70%,#59bb8d 100%);
++  --pt-selection-gradient:linear-gradient(145deg,#f5fbf7 0%,#ecf8ef 70%,#c5e8d3 100%);
++  --pt-on-action:#173d32;--pt-focus:#17694e;--pt-hero-copy:#465b65;--pt-hero-accent:#17694e;
++}
++:root.dark{
++  --ink:#f3f8f6;--muted:#c3d5d6;--pt-navy:#f3f8f6;--pt-muted:#c3d5d6;--pt-deep:#9de7bd;
++  --pt-bg:#1f3e52;--pt-card:#244458;--pt-line:#4d6874;--glass:rgba(31,62,82,.93);--edge:#4d6874;
++  --shadow:0 8px 24px #071b2a38,inset 0 1px 0 #ffffff15;
++  --pt-page-gradient:linear-gradient(145deg,#1f3e52 0%,#1f3e52 70%,#24564c 82%,#4f433a 93%,#6a4930 100%);
++  --pt-surface-gradient:linear-gradient(145deg,#244458 0%,#244458 70%,#2a514c 85%,#4a4038 100%);
++  --pt-green-gradient:linear-gradient(145deg,#244458 0%,#244458 70%,#285446 86%,#32604d 100%);
++  --pt-warm-gradient:linear-gradient(145deg,#244458 0%,#244458 70%,#4c423a 85%,#604631 100%);
++  --pt-blue-gradient:linear-gradient(145deg,#244458 0%,#244458 70%,#315465 86%,#2b4d56 100%);
++  --pt-action-gradient:linear-gradient(145deg,#9fe2b9 0%,#79cda0 70%,#59bb8d 100%);
++  --pt-selection-gradient:linear-gradient(145deg,#284c55 0%,#284c55 70%,#32604d 100%);
++  --pt-focus:#9de7bd;--pt-hero-copy:#c3d5d6;--pt-hero-accent:#9de7bd;
++  color-scheme:dark;
++}
++html,body,:root.dark body{background:var(--pt-page-gradient);background-attachment:fixed;color:var(--ink)}
++body #ambientBackground,.dark body #ambientBackground{background:var(--pt-page-gradient);opacity:1}
++#ambientBackground i:nth-child(1),.dark #ambientBackground i:nth-child(1){opacity:.17}
++#ambientBackground i:nth-child(2),.dark #ambientBackground i:nth-child(2){opacity:.19}
++.pt-floating-chem span{opacity:.19}.dark .pt-floating-chem span{opacity:.25}
++.glass,.trackCard,.resultCard,.lessonCard,.pt-balance,.pt-list,.pt-field-stats>div,.pt-profile-strip,.pt-learning-metrics>div,#avatarEditor,#avatarOptions label,.av-choice,.pt-term-filter,#termCard,
++.pt-show-hearts #heartsPanel:not([hidden]),#ptTermSheet,#ptHubNav.pt-hub-nav,.pt-notice-media,.term-card,.hero,.pt-hub-main,.pt-field-resume,
++section:not([hidden]) .unit,.dark section:not([hidden]) .unit,.dark #termCard,
++.pt-hub-card,.pt-subhero,.dark .pt-hub-card,.dark .pt-subhero,.secondary,.option:not(.good):not(.bad),.theme,
++#account input,#termSearch,#legacySearch,#rxSearch,.avatar-options select,#ptTermGroupSearch,#ptTermChoices .pt-term-choice{
++  background:var(--pt-surface-gradient);color:var(--ink);border-color:var(--pt-line)
++}
++.glass,.trackCard,.pt-list,.pt-balance,.resultCard,.lessonCard,.pt-hub-card,.pt-subhero{box-shadow:var(--shadow)}
++.pt-hub-main,.hero,.pt-field-resume{background:var(--pt-green-gradient);color:var(--ink);border:1px solid var(--pt-line);box-shadow:var(--shadow)}
++.hero h1 em,.pt-field-resume h2,.pt-hub-copy h2{color:var(--pt-hero-accent)}
++.hero p,.hero .eyebrow,.pt-hub-copy p,.pt-field-resume p,.pt-hub-card p,.pt-subhero p,.unit small,.unit p{color:var(--pt-hero-copy)}
++.pt-hub-copy .pt-badge,.pt-badge{background:var(--pt-selection-gradient);color:var(--pt-deep);border:1px solid var(--pt-line)}
++.pt-hub-farm::before{background:radial-gradient(circle,#59bb8d35 0%,#59bb8d18 64%,transparent 72%)}
++.pt-resume-farm::before{background:radial-gradient(circle,#59bb8d3b,transparent 72%)}
++.pt-hub-card.pt-media,.pt-subhero.pt-media,.dark .pt-hub-card.pt-media,.dark .pt-subhero.pt-media{background:var(--pt-green-gradient)}
++.pt-hub-card.pt-library,.pt-subhero.pt-library,.dark .pt-hub-card.pt-library,.dark .pt-subhero.pt-library{background:var(--pt-warm-gradient)}
++.pt-hub-card.pt-website,.dark .pt-hub-card.pt-website{background:var(--pt-blue-gradient)}
++.pt-hub-card span,.pt-hub-card h2,.pt-subhero h2,.pt-subhero b{color:var(--ink)}
++.pt-list>img,.pt-track-art.trackIcon{background:var(--pt-green-gradient);border-color:var(--pt-line)}
++.pt-list:nth-of-type(even)>img{background:var(--pt-warm-gradient)}
++.pt-hub-action,.pt-field-resume button,.hero button,button.primary,#avatarSave,.pt-welcome-overlay button{background:var(--pt-action-gradient);color:var(--pt-on-action);border:1px solid #8bcea6}
++#ptHubNav.pt-hub-nav{background:var(--pt-surface-gradient)}
++#ptHubNav button.active .pt-tab-icon,.dark #ptHubNav button.active .pt-tab-icon,.av-choice.active,.dark .av-choice.active,.av-tabs button.active,.dark .av-tabs button.active,.av-gender-switch button.active,.dark .av-gender-switch button.active,#ptTermChoices .pt-term-choice.active,.dark #ptTermChoices .pt-term-choice.active{background:var(--pt-selection-gradient);color:var(--pt-deep);border-color:var(--pt-brand-green)}
++#ptJumpUnit,#accountShortcut .pt-header-level,.pt-level-badge{background:linear-gradient(140deg,#17694e,#245546);color:#fff}
++#nodes .node .pt-unit-label,.dark #nodes .node .pt-unit-label{background:var(--pt-selection-gradient);border-color:var(--pt-line);color:var(--pt-deep)}
++#termCard,.dark #termCard{background:var(--pt-green-gradient);border-color:var(--pt-line)}
++.pt-welcome-overlay{background:var(--pt-page-gradient);color:var(--ink)}
++.pt-welcome-overlay strong{color:var(--pt-deep)}.pt-welcome-overlay p{color:var(--pt-muted)}
++.pt-welcome-orbit::before{background:radial-gradient(circle,#59bb8d30 0%,#59bb8d14 65%,transparent 72%)}
++.pt-welcome-logo{content:url('../logo.webp')}.dark .pt-welcome-logo{content:url('brand-dark.webp')}
++#ambientTouch{background:url('../logo.webp') center/86px auto no-repeat,radial-gradient(circle,#59bb8d80 0,#f3ad4848 37%,transparent 75%)}
++.dark #ambientTouch{background:url('../logo-dark.webp') center/86px auto no-repeat,radial-gradient(circle,#77d7a999 0,#f3ad4850 37%,transparent 75%)}
++button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--pt-focus);outline-offset:2px}
++@media(prefers-reduced-motion:reduce){#ambientTouch,.pt-floating-chem span{animation:none!important}}
++#ptJumpUnit small{color:#fff}
+--- /dev/null
++++ b/app/src/main/java/co/pharmatop/learning/BrandTheme.java
+@@ -0,0 +1,40 @@
++package co.pharmatop.learning;
++
++import android.graphics.Color;
++import android.graphics.drawable.GradientDrawable;
++
++/** Shared native palette mirrors brand-gradient.css; 70% neutral base. */
++final class BrandTheme {
++    private BrandTheme() {}
++    static int c(String hex) { return Color.parseColor(hex); }
++    static int page(boolean dark) { return dark ? 0xff1f3e52 : Color.WHITE; }
++    static int panel(boolean dark) { return dark ? 0xff244458 : Color.WHITE; }
++    static int ink(boolean dark) { return dark ? 0xfff3f8f6 : 0xff1f3e52; }
++    static int muted(boolean dark) { return dark ? 0xffc3d5d6 : 0xff465b65; }
++    static int line(boolean dark) { return dark ? 0xff4d6874 : 0xffdce7e1; }
++    static int accent(boolean dark) { return dark ? 0xff9de7bd : 0xff17694e; }
++    private static GradientDrawable stops(int neutral,int green,int warm,int orange,int radius,int stroke,int edge) {
++        // API 24-compatible stops, evenly positioned: 0–70% base, 70–100% three accents.
++        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
++            new int[]{neutral,neutral,neutral,neutral,neutral,neutral,neutral,neutral,green,warm,orange});
++        d.setCornerRadius(radius);
++        if(stroke>0)d.setStroke(stroke,edge);
++        return d;
++    }
++    static GradientDrawable background(boolean dark){
++        return dark?stops(page(true),0xff24564c,0xff4f433a,0xff6a4930,0,0,0):
++            stops(page(false),0xffe2f3e9,0xffefdfd1,0xfffbe0bd,0,0,0);
++    }
++    static GradientDrawable surface(boolean dark,int radius,int stroke) {
++        return dark?stops(panel(true),0xff2a514c,0xff3d4848,0xff4a4038,radius,stroke,line(true)):
++            stops(panel(false),0xffeaf5ee,0xfff4ece4,0xfff9ebdc,radius,stroke,line(false));
++    }
++    static GradientDrawable selected(boolean dark,int radius,int stroke){
++        return dark?stops(0xff284c55,0xff2b5550,0xff2e5a4e,0xff32604d,radius,stroke,0xff59bb8d):
++            stops(0xfff5fbf7,0xffecf8ef,0xffd9f1e2,0xffc5e8d3,radius,stroke,0xff59bb8d);
++    }
++    static GradientDrawable action(int radius,int stroke){
++        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xffc1ecd2,0xff7fcda3,0xff59bb8d});
++        d.setCornerRadius(radius);if(stroke>0)d.setStroke(stroke,0xff8bcea6);return d;
++    }
++}
+--- a/app/src/main/java/co/pharmatop/learning/MainActivity.java
++++ b/app/src/main/java/co/pharmatop/learning/MainActivity.java
+@@ -39,7 +39,7 @@
+     private PharmaAuth auth;
+     private JSONObject pendingAuth;
+     private FrameLayout frame;
+-    private LinearLayout welcome; private long welcomeStart; private boolean welcomeReady,welcomeSkip;
++    private LinearLayout welcome; private ImageView welcomeLogo; private TextView welcomeAr,welcomeName,welcomeHint; private long welcomeStart; private boolean welcomeReady,welcomeSkip;
+     private TextView learnButton, siteButton;
+     private LinearLayout root, nav, navHost;
+     private boolean darkTheme = false;
+@@ -55,7 +55,8 @@
+     private final int navy = Color.rgb(31,62,82), green = Color.rgb(89,187,141);
+     @Override public void onCreate(Bundle state) {
+         super.onCreate(state);
+-        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackgroundColor(Color.WHITE);
++        darkTheme=getSharedPreferences("pt_brand_theme",MODE_PRIVATE).getBoolean("dark",(getResources().getConfiguration().uiMode&48)==32);
++        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setBackground(BrandTheme.background(darkTheme));
+         root.setOnApplyWindowInsetsListener((v, insets) -> {
+             if (android.os.Build.VERSION.SDK_INT >= 30) {
+                 android.graphics.Insets p = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+@@ -63,8 +64,8 @@
+             } else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+             return insets;
+         });
+-        getWindow().setStatusBarColor(Color.WHITE); getWindow().setNavigationBarColor(Color.WHITE);
+-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
++        getWindow().setStatusBarColor(BrandTheme.page(darkTheme)); getWindow().setNavigationBarColor(BrandTheme.page(darkTheme));
++        getWindow().getDecorView().setSystemUiVisibility(darkTheme?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+         frame = new FrameLayout(this); root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
+         WebView.setWebContentsDebuggingEnabled(false);
+         lab = new WebView(this); site = new WebView(this); configure(lab); configure(site);
+@@ -186,22 +187,29 @@
+     }
+     private void showWelcome(){
+         welcomeStart=android.os.SystemClock.elapsedRealtime();
+-        welcome=new LinearLayout(this);welcome.setOrientation(LinearLayout.VERTICAL);welcome.setGravity(Gravity.CENTER);welcome.setPadding(dp(20),dp(12),dp(20),dp(20));welcome.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff28594f,navy,0xff142b36}));
++        welcome=new LinearLayout(this);welcome.setOrientation(LinearLayout.VERTICAL);welcome.setGravity(Gravity.CENTER);welcome.setPadding(dp(20),dp(12),dp(20),dp(20));welcome.setBackground(BrandTheme.background(darkTheme));
+         welcome.setClickable(true);welcome.setFocusable(true);
+-        ImageView logo=new ImageView(this);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+-        try(java.io.InputStream in=getAssets().open("pt-hub/brand-dark.webp")){logo.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in));}catch(Exception ignored){}
++        ImageView logo=new ImageView(this);welcomeLogo=logo;logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+         welcome.addView(logo,new LinearLayout.LayoutParams(dp(140),dp(90)));
+         ImageView farm=new ImageView(this);farm.setScaleType(ImageView.ScaleType.FIT_CENTER);farm.setContentDescription("فارمي يرحب بك");
+         try {if(Build.VERSION.SDK_INT>=28){Drawable d=android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(getAssets(),"pt-hub/welcome.webp"));farm.setImageDrawable(d);if(d instanceof android.graphics.drawable.AnimatedImageDrawable)((android.graphics.drawable.AnimatedImageDrawable)d).start();}else{try(java.io.InputStream in=getAssets().open("pt-hub/welcome-still.webp")){farm.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in));}}}catch(Exception ignored){farm.setImageResource(R.drawable.pt_icon);}
+         welcome.addView(farm,new LinearLayout.LayoutParams(-1,0,1));
+-        TextView ar=new TextView(this);ar.setText("أهلًا بك في");ar.setTextSize(28);ar.setTextColor(Color.WHITE);ar.setGravity(Gravity.CENTER);try{ar.setTypeface(Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf"));}catch(Exception ignored){}welcome.addView(ar);
+-        TextView name=new TextView(this);name.setText("PharmaTop Learning");name.setTextSize(26);name.setTypeface(Typeface.DEFAULT_BOLD);name.setTextColor(0xff91dcb5);name.setGravity(Gravity.CENTER);welcome.addView(name);
+-        TextView hint=new TextView(this);hint.setText("فارمي معك في كل خطوة");hint.setTextSize(16);hint.setTextColor(0xffd6ece3);hint.setGravity(Gravity.CENTER);welcome.addView(hint);
+-        Button go=new Button(this);go.setText("متابعة  ←");go.setContentDescription("متابعة وتخطي الترحيب");go.setAllCaps(false);go.setTextColor(navy);go.setTextSize(19);try{go.setTypeface(Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf"));}catch(Exception ignored){}GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff96e2b8,green});bg.setCornerRadius(dp(19));bg.setStroke(dp(1),0xffbbedce);go.setElevation(dp(5));go.setBackground(new RippleDrawable(ColorStateList.valueOf(0x331f3e52),bg,null));go.setOnClickListener(v->{welcomeSkip=true;v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);if(welcomeReady)dismissWelcome();else{go.setText("جارٍ فتح التطبيق…");go.setEnabled(false);}});LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(57));gp.topMargin=dp(20);welcome.addView(go,gp);
+-        frame.addView(welcome,new FrameLayout.LayoutParams(-1,-1));navHost.setVisibility(View.GONE);
++        TextView ar=new TextView(this);welcomeAr=ar;ar.setText("أهلًا بك في");ar.setTextSize(28);ar.setTextColor(BrandTheme.ink(darkTheme));ar.setGravity(Gravity.CENTER);try{ar.setTypeface(Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf"));}catch(Exception ignored){}welcome.addView(ar);
++        TextView name=new TextView(this);welcomeName=name;name.setText("PharmaTop Learning");name.setTextSize(26);name.setTypeface(Typeface.DEFAULT_BOLD);name.setTextColor(BrandTheme.accent(darkTheme));name.setGravity(Gravity.CENTER);welcome.addView(name);
++        TextView hint=new TextView(this);welcomeHint=hint;hint.setText("فارمي معك في كل خطوة");hint.setTextSize(16);hint.setTextColor(BrandTheme.muted(darkTheme));hint.setGravity(Gravity.CENTER);welcome.addView(hint);
++        Button go=new Button(this);go.setText("متابعة  ←");go.setContentDescription("متابعة وتخطي الترحيب");go.setAllCaps(false);go.setTextColor(navy);go.setTextSize(19);try{go.setTypeface(Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf"));}catch(Exception ignored){}GradientDrawable bg=BrandTheme.action(dp(19),dp(1));go.setElevation(dp(5));go.setBackground(new RippleDrawable(ColorStateList.valueOf(0x331f3e52),bg,null));go.setOnClickListener(v->{welcomeSkip=true;v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);if(welcomeReady)dismissWelcome();else{go.setText("جارٍ فتح التطبيق…");go.setEnabled(false);}});LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(-1,dp(57));gp.topMargin=dp(20);welcome.addView(go,gp);
++        paintWelcome(darkTheme);frame.addView(welcome,new FrameLayout.LayoutParams(-1,-1));navHost.setVisibility(View.GONE);
++    }
++    private void paintWelcome(boolean dark){
++        if(welcome==null)return;
++        welcome.setBackground(BrandTheme.background(dark));
++        if(welcomeLogo!=null)try(java.io.InputStream in=getAssets().open(dark?"pt-hub/brand-dark.webp":"logo.webp")){welcomeLogo.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in));}catch(Exception ignored){}
++        if(welcomeAr!=null)welcomeAr.setTextColor(BrandTheme.ink(dark));
++        if(welcomeName!=null)welcomeName.setTextColor(BrandTheme.accent(dark));
++        if(welcomeHint!=null)welcomeHint.setTextColor(BrandTheme.muted(dark));
+     }
+     private void finishWelcomeWhenReady(){if(welcome==null||!welcomeReady)return;long remaining=welcomeSkip?0:Math.max(0,3200-(android.os.SystemClock.elapsedRealtime()-welcomeStart));frame.postDelayed(()->{if(!isDestroyed()&&welcomeReady)dismissWelcome();},remaining);}
+-    private void dismissWelcome(){if(welcome==null)return;frame.removeView(welcome);welcome=null;navHost.setVisibility(showingSite||!hubReady?View.VISIBLE:View.GONE);applyNativeTheme(darkTheme);
++    private void dismissWelcome(){if(welcome==null)return;frame.removeView(welcome);welcome=null;welcomeLogo=null;welcomeAr=null;welcomeName=null;welcomeHint=null;navHost.setVisibility(showingSite||!hubReady?View.VISIBLE:View.GONE);applyNativeTheme(darkTheme);
+         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED&&!getPreferences(MODE_PRIVATE).getBoolean("notificationPermissionAsked",false)){getPreferences(MODE_PRIVATE).edit().putBoolean("notificationPermissionAsked",true).apply();requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},411);}
+     }
+     private void openPurchasedBook(){
+@@ -288,13 +296,13 @@
+         tab.setCompoundDrawables(null,icon,null,null);
+     }
+     private void applyNativeTheme(boolean dark){
+-        darkTheme=dark;
+-        if(welcome!=null){root.setBackgroundColor(navy);getWindow().setStatusBarColor(navy);getWindow().setNavigationBarColor(navy);getWindow().getDecorView().setSystemUiVisibility(0);return;}
+-        root.setBackgroundColor(c(dark?"#102B39":"#E5F0EF"));
+-        navHost.setBackground(glass(dark?new int[]{c("#173E45"),c("#102B39")} : new int[]{c("#E9F7EF"),c("#C9E0E4")},Color.TRANSPARENT,0));
+-        nav.setBackground(glass(dark?new int[]{c("#547985"),c("#274A59"),c("#183742")} : new int[]{c("#F8FFFF"),c("#DAEEEB"),c("#BAD9DB")},c(dark?"#8BAAB5":"#FFFFFF"),25));
+-        getWindow().setStatusBarColor(c(dark?"#102B39":"#E5F0EF"));
+-        getWindow().setNavigationBarColor(c(dark?"#102B39":"#E5F0EF"));
++        darkTheme=dark;getSharedPreferences("pt_brand_theme",MODE_PRIVATE).edit().putBoolean("dark",dark).apply();
++        root.setBackground(BrandTheme.background(dark));getWindow().setStatusBarColor(BrandTheme.page(dark));getWindow().setNavigationBarColor(BrandTheme.page(dark));getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
++        if(welcome!=null){paintWelcome(dark);return;}
++        navHost.setBackground(BrandTheme.background(dark));
++        nav.setBackground(BrandTheme.surface(dark,dp(25),dp(1)));
++        getWindow().setStatusBarColor(BrandTheme.page(dark));
++        getWindow().setNavigationBarColor(BrandTheme.page(dark));
+         getWindow().getDecorView().setSystemUiVisibility(dark?0:(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR));
+         paintTab(learnButton,!showingSite,R.drawable.ic_nav_learn);
+         paintTab(siteButton,showingSite,R.drawable.ic_nav_site);
+--- a/app/src/main/java/co/pharmatop/learning/MediaActivity.java
++++ b/app/src/main/java/co/pharmatop/learning/MediaActivity.java
+@@ -42,20 +42,20 @@
+     final Handler ui=new Handler(Looper.getMainLooper()); final Runnable searchRefresh=()->{if(!closed&&cards!=null)refresh();};
+     String tab="all",query="",category=""; SharedPreferences prefs; File store; Dialog activeDialog; WebView player;
+     private WebView inlinePlayer; private FrameLayout inlineBox; private Runnable inlineRestore; private Dialog inlineFullscreen; private final LinkedHashMap<FrameLayout,String> reelSlots=new LinkedHashMap<>(); private boolean resumed; private final Runnable reelCheck=()->checkVisibleReel(); private String feedError="";
+-    @Override public void onCreate(Bundle state){super.onCreate(state);active=new java.lang.ref.WeakReference<>(this);try{regular=Typeface.createFromAsset(getAssets(),"pt-hub/bahij.ttf");boldFont=Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf");}catch(Exception ignored){}dark=getIntent().getBooleanExtra("dark",(getResources().getConfiguration().uiMode&48)==32);ink=dark?0xfff0f7f4:NAVY;bg=dark?0xff122a36:0xffeef5f2;panel=dark?0xff203b48:Color.WHITE;muted=dark?0xffb3c9d0:0xff55727e;line=dark?0xff34515d:0xffdce8e5;tint=dark?0xff2b4a49:0xffe6f5ed;prefs=getSharedPreferences("media_student_v1",MODE_PRIVATE);liveAuth=pendingAuth;pendingAuth=null;store=new File(getCacheDir(),"media-live-"+UUID.randomUUID());store.mkdirs();reader();loadFeed(true);}
++    @Override public void onCreate(Bundle state){super.onCreate(state);active=new java.lang.ref.WeakReference<>(this);try{regular=Typeface.createFromAsset(getAssets(),"pt-hub/bahij.ttf");boldFont=Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf");}catch(Exception ignored){}dark=getIntent().getBooleanExtra("dark",(getResources().getConfiguration().uiMode&48)==32);ink=BrandTheme.ink(dark);bg=BrandTheme.page(dark);panel=BrandTheme.panel(dark);muted=BrandTheme.muted(dark);line=BrandTheme.line(dark);tint=dark?0xff2b4a49:0xffe6f5ed;prefs=getSharedPreferences("media_student_v1",MODE_PRIVATE);liveAuth=pendingAuth;pendingAuth=null;store=new File(getCacheDir(),"media-live-"+UUID.randomUUID());store.mkdirs();reader();loadFeed(true);}
+     int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
+     LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
+     GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
+     TextView text(String s,int size,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(ink);if(regular!=null)t.setTypeface(bold?boldFont:regular);else if(bold)t.setTypeface(null,1);t.setLineSpacing(dp(2),1.08f);return t;}
+     TextView subtle(String s,int size){TextView t=text(s,size,false);t.setTextColor(muted);return t;}
+-    GradientDrawable outlined(int color,int radius){GradientDrawable d=shape(color,radius);d.setStroke(dp(1),line);return d;}
+-    Button button(String s,Runnable r){Button b=new Button(this);b.setAllCaps(false);b.setText(s);b.setTextColor(ink);b.setTextSize(14);if(boldFont!=null)b.setTypeface(boldFont);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(10),0,dp(10),0);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2259bb8d),shape(panel,12),null));b.setOnClickListener(v->{if(getSharedPreferences("pt_accessibility",MODE_PRIVATE).getBoolean("haptics",true))v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);r.run();});return b;}
+-    void accent(Button b){b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33ffffff),shape(NAVY,13),null));b.setTextColor(Color.WHITE);}
++    GradientDrawable outlined(int color,int radius){if(color==panel)return BrandTheme.surface(dark,dp(radius),dp(1));GradientDrawable d=shape(color,radius);d.setStroke(dp(1),line);return d;}
++    Button button(String s,Runnable r){Button b=new Button(this);b.setAllCaps(false);b.setText(s);b.setTextColor(ink);b.setTextSize(14);if(boldFont!=null)b.setTypeface(boldFont);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(10),0,dp(10),0);b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x2259bb8d),BrandTheme.surface(dark,dp(12),dp(1)),null));b.setOnClickListener(v->{if(getSharedPreferences("pt_accessibility",MODE_PRIVATE).getBoolean("haptics",true))v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);r.run();});return b;}
++    void accent(Button b){b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33ffffff),BrandTheme.selected(dark,dp(13),dp(1)),null));b.setTextColor(BrandTheme.accent(dark));}
+     void space(LinearLayout l,int h){l.addView(new View(this),new LinearLayout.LayoutParams(1,dp(h)));}
+     void rule(LinearLayout l){View v=new View(this);v.setBackgroundColor(line);l.addView(v,new LinearLayout.LayoutParams(-1,dp(1)));}
+     ImageView brand(int size){ImageView v=new ImageView(this);v.setImageResource(R.drawable.pt_icon);v.setScaleType(ImageView.ScaleType.FIT_CENTER);v.setBackground(shape(tint,14));v.setPadding(dp(4),dp(4),dp(4),dp(4));v.setLayoutParams(new LinearLayout.LayoutParams(dp(size),dp(size)));v.setContentDescription("PharmaTop");return v;}
+     void say(String s){if(!closed)Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+-    void base(){root=column();root.setBackgroundColor(bg);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);root.setOnApplyWindowInsetsListener((v,i)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);}else v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;});getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
++    void base(){root=column();root.setBackground(BrandTheme.background(dark));root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);root.setOnApplyWindowInsetsListener((v,i)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets a=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(a.left,a.top,a.right,a.bottom);}else v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;});getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);head.setPadding(dp(12),dp(10),dp(12),dp(10));Button back=button("→",this::finish);back.setContentDescription("رجوع");head.addView(back,new LinearLayout.LayoutParams(dp(44),dp(44)));LinearLayout titles=column();titles.setPadding(dp(12),0,dp(12),0);titles.addView(text("PharmaTop Media",22,true));titles.addView(subtle("المحتوى التعليمي",12));head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));head.addView(SectionMotion.icon(this,R.drawable.pt_motion_media),new LinearLayout.LayoutParams(dp(52),dp(52)));head.addView(button("تحديث",()->loadFeed(true)));root.addView(head);
+         scroll=new ScrollView(this);scroll.setFillViewport(true);body=column();body.setPadding(dp(12),dp(8),dp(12),dp(20));scroll.addView(body);scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{if(inlineBox!=null&&inlineFullscreen==null&&visibleArea(inlineBox)*2L<=(long)inlineBox.getWidth()*inlineBox.getHeight())releaseInline(true);scheduleReelCheck();});root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);root.requestApplyInsets();}
+     void card(LinearLayout c){c.setBackground(outlined(panel,18));c.setPadding(dp(14),dp(14),dp(14),dp(12));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(14);cards.addView(c,p);}
+--- a/app/src/main/java/co/pharmatop/learning/BookReaderActivity.java
++++ b/app/src/main/java/co/pharmatop/learning/BookReaderActivity.java
+@@ -51,10 +51,10 @@
+         preview=getIntent().getBooleanExtra("preview",false);
+         if(preview){TOTAL=3;pagePreference="public_preview_page";}else if(!consumeAuthorization()){finish();return;}
+         dark=getIntent().getBooleanExtra("dark",false);
+-        bg=Color.parseColor(dark?"#102B39":"#E8F2EF");panel=Color.parseColor(dark?"#234A56":"#FFFFFF");ink=Color.parseColor(dark?"#E6F5EF":"#1F3E52");
++        bg=BrandTheme.page(dark);panel=BrandTheme.panel(dark);ink=BrandTheme.ink(dark);
+         getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
+         getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+-        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(bg);
++        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackground(BrandTheme.background(dark));
+         root.setOnApplyWindowInsetsListener((v,insets)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets p=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(p.left,p.top,p.right,p.bottom);}else v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;});
+         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(dp(8),dp(5),dp(8),dp(5));
+         Button back=button("رجوع",()->finish());header.addView(back,new LinearLayout.LayoutParams(dp(74),dp(48)));
+@@ -66,7 +66,7 @@
+         TextView foot=new TextView(this);foot.setText(preview?"معاينة مجانية • 3 صفحات فقط":"قراءة فقط • كتاب مشترى");foot.setTextColor(ink);foot.setTextSize(12);foot.setGravity(Gravity.CENTER);foot.setPadding(0,dp(4),0,dp(10));root.addView(foot);
+         setContentView(root);load(state==null?getPreferences(MODE_PRIVATE).getInt(pagePreference,0):state.getInt("page",0));
+     }
+-    private Button button(String text,Runnable run){Button b=new Button(this);b.setAllCaps(false);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));try{b.setTypeface(android.graphics.Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf"));}catch(Exception ignored){}b.setText(text);b.setTextColor(ink);b.setTextSize(14);b.setOnClickListener(v->run.run());android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(panel);d.setCornerRadius(dp(12));d.setStroke(dp(1),Color.parseColor(dark?"#4D867F":"#A4CFC1"));b.setBackground(d);return b;}
++    private Button button(String text,Runnable run){Button b=new Button(this);b.setAllCaps(false);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));try{b.setTypeface(android.graphics.Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf"));}catch(Exception ignored){}b.setText(text);b.setTextColor(ink);b.setTextSize(14);b.setOnClickListener(v->run.run());android.graphics.drawable.GradientDrawable d=BrandTheme.surface(dark,dp(12),dp(1));b.setBackground(d);return b;}
+     private void add(LinearLayout row,Button b){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(46),1);p.setMargins(dp(4),dp(3),dp(4),dp(3));row.addView(b,p);}
+     private void jump(){EditText input=new EditText(this);input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);input.setText(String.valueOf(page+1));new AlertDialog.Builder(this).setTitle("الانتقال إلى صفحة (1–"+TOTAL+")").setView(input).setNegativeButton("إلغاء",null).setPositiveButton("انتقال",(d,w)->{try{int n=Integer.parseInt(input.getText().toString());if(n>=1&&n<=TOTAL)load(n-1);else Toast.makeText(this,"رقم الصفحة غير صالح",Toast.LENGTH_SHORT).show();}catch(Exception e){}}).show();}
+     private void load(int n){if(n<0||n>=TOTAL||isFinishing())return;page=n;final int token=++request;indicator.setText("تحميل الصفحة "+(n+1)+" / "+TOTAL);prev.setEnabled(n>0);next.setEnabled(n<TOTAL-1);reader.setPage(null);
+--- a/app/src/main/java/co/pharmatop/learning/LiveContentActivity.java
++++ b/app/src/main/java/co/pharmatop/learning/LiveContentActivity.java
+@@ -24,7 +24,7 @@
+     private LinearLayout root,body;
+     private TextView status;
+     private boolean closed,busy;
+-    private int generation=0,ink,bg;
++    private int generation=0,ink,bg; private boolean dark;
+     private String mode;
+     private PdfRenderer renderer;
+     private File pdfFile;
+@@ -36,9 +36,9 @@
+     private static JSONObject obj(Object... a) throws JSONException{JSONObject r=new JSONObject();for(int i=0;i<a.length;i+=2)r.put((String)a[i],a[i+1]);return r;}
+     int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+     TextView text(String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);try{t.setTypeface(android.graphics.Typeface.createFromAsset(getAssets(),"pt-hub/bahij.ttf"));}catch(Exception ignored){}t.setTextColor(ink);t.setPadding(dp(6),dp(8),dp(6),dp(8));return t;}
+-    Button button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));try{b.setTypeface(android.graphics.Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf"));}catch(Exception ignored){}b.setOnClickListener(v->{if(!busy)r.run();});return b;}
++    Button button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(ink);b.setBackground(BrandTheme.surface(dark,dp(12),dp(1)));b.setMinHeight(dp(48));b.setMinimumHeight(dp(48));try{b.setTypeface(android.graphics.Typeface.createFromAsset(getAssets(),"pt-hub/bahij-bold.ttf"));}catch(Exception ignored){}b.setOnClickListener(v->{if(!busy)r.run();});return b;}
+     void status(String s){status.setText(s);}
+-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);auth=pending;pending=null;if(auth==null){finish();return;}mode=getIntent().getStringExtra("mode");boolean dark=getIntent().getBooleanExtra("dark",false);ink=dark?0xfff0f7f4:0xff1f3e52;bg=dark?0xff142c38:0xffedf5f2;root=new LinearLayout(this);root.setOrientation(1);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);root.setBackgroundColor(bg);root.setPadding(dp(14),dp(18),dp(14),dp(12));root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(14),i.getSystemWindowInsetTop()+dp(8),dp(14),i.getSystemWindowInsetBottom()+dp(8));return i;});root.addView(button("رجوع",this::finish));LinearLayout heading=new LinearLayout(this);heading.setGravity(android.view.Gravity.CENTER_VERTICAL);heading.addView(SectionMotion.icon(this,R.drawable.pt_motion_books),new LinearLayout.LayoutParams(dp(56),dp(56)));heading.addView(text("books".equals(mode)?"مكتبة PharmaTop":"فك شفرة الروشتات",24));root.addView(heading);status=text("",14);root.addView(status);ScrollView sc=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(1);sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);root.requestApplyInsets();load();}
++    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);auth=pending;pending=null;if(auth==null){finish();return;}mode=getIntent().getStringExtra("mode");dark=getIntent().getBooleanExtra("dark",false);ink=BrandTheme.ink(dark);bg=BrandTheme.page(dark);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);root=new LinearLayout(this);root.setOrientation(1);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);root.setBackground(BrandTheme.background(dark));root.setPadding(dp(14),dp(18),dp(14),dp(12));root.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(dp(14),i.getSystemWindowInsetTop()+dp(8),dp(14),i.getSystemWindowInsetBottom()+dp(8));return i;});root.addView(button("رجوع",this::finish));LinearLayout heading=new LinearLayout(this);heading.setGravity(android.view.Gravity.CENTER_VERTICAL);heading.addView(SectionMotion.icon(this,R.drawable.pt_motion_books),new LinearLayout.LayoutParams(dp(56),dp(56)));heading.addView(text("books".equals(mode)?"مكتبة PharmaTop":"فك شفرة الروشتات",24));root.addView(heading);status=text("",14);root.addView(status);ScrollView sc=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(1);sc.addView(body);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);root.requestApplyInsets();load();}
+     interface Work{Object run()throws Exception;}
+     interface Done{void run(Object value)throws Exception;}
+     void task(String label,Work work,Done done){if(busy||closed)return;busy=true;status(label);final int g=++generation;worker.execute(()->{Object value=null;Exception error=null;try{value=work.run();}catch(Exception e){error=e;}final Object result=value;final Exception err=error;runOnUiThread(()->{if(closed||g!=generation){if(result instanceof File)((File)result).delete();return;}busy=false;try{if(err!=null)throw err;status("");done.run(result);}catch(Exception e){status("تعذر إكمال العملية. تحقق من الاتصال والصلاحية ثم أعد المحاولة.");}});});}
+--- /dev/null
++++ b/tests/v126-brand-gradient.test.cjs
+@@ -0,0 +1,25 @@
++'use strict';
++const assert=require('node:assert/strict'),fs=require('node:fs');
++const css=fs.readFileSync('app/src/main/assets/pt-hub/brand-gradient.css','utf8');
++const html=fs.readFileSync('app/src/main/assets/index.html','utf8');
++assert(html.indexOf('brand-gradient.css')>html.indexOf('pt-hub/hub.css'));
++assert(css.includes('#ffffff 0%,#ffffff 70%') && css.includes('#1f3e52 0%,#1f3e52 70%'));
++assert(css.includes('--pt-brand-green:#59bb8d')&&css.includes('--pt-brand-orange:#f3ad48')&&css.includes('--pt-brand-bronze:#a77c58'));
++for(const key of ['.pt-hub-card','.pt-field-resume','.lessonCard','.resultCard','#ptTermSheet','#ptHubNav.pt-hub-nav','#avatarEditor','.pt-show-hearts','#account input','.pt-welcome-overlay']) assert(css.includes(key),key);
++assert(css.includes('.option:not(.good):not(.bad)'));
++for(const m of css.matchAll(/url\('([^']+)'\)/g)) assert(fs.existsSync('app/src/main/assets/pt-hub/'+m[1]),m[1]);
++const contrast=(a,b)=>{const lum=h=>{const c=h.match(/../g).map(x=>parseInt(x,16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722};return (Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05)};
++const groups=[
++ ['1f3e52',['ffffff','e2f3e9','efdfd1','fbe0bd','bfe5cf','f8dcb5']],
++ ['465b65',['ffffff','e2f3e9','efdfd1','fbe0bd','bfe5cf','f8dcb5']],
++ ['f3f8f6',['1f3e52','244458','24564c','4f433a','6a4930','32604d','604631']],
++ ['c3d5d6',['1f3e52','244458','24564c','4f433a','6a4930','32604d','604631']],
++ ['173d32',['c1ecd2','7fcda3','59bb8d']],
++ ['17694e',['ffffff','bfe5cf','fbe0bd']],['9de7bd',['244458','32604d','6a4930']]
++];
++for(const [fg,stops] of groups)for(const bg of stops)assert(contrast(fg,bg)>=4.5,fg+'/'+bg);
++const java='app/src/main/java/co/pharmatop/learning/';
++assert(fs.readFileSync(java+'BrandTheme.java','utf8').includes('neutral,neutral,neutral,neutral,neutral,neutral,neutral,neutral,green,warm,orange'));
++for(const f of ['MainActivity.java','MediaActivity.java','LiveContentActivity.java','BookReaderActivity.java']) assert(fs.readFileSync(java+f,'utf8').includes('BrandTheme.background('),f);
++assert(fs.readFileSync(java+'MainActivity.java','utf8').includes('welcomeSkip=true'));
++console.log('PharmaTop gradient palette checks: 70/30 endpoints, semantic states, selected contrast ratios >= 4.5:1, native roots, assets and welcome skip passed.');
