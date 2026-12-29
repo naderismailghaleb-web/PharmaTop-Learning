@@ -25,3 +25,5 @@ assert 'Collections.singleton("https://appassets.androidplatform.net")' in nativ
 assert 'navHost.setVisibility(openSite||!hubReady?View.VISIBLE:View.GONE)' in native
 assert 'site,"PharmaNavigation"' not in native
 print('PASS: unique IDs; '+str(len(set(p.go)))+' real navigation destinations; all bundled assets; authenticated engines retained; local-only native bridge.')
+
+# Test build trigger; no publish step.
