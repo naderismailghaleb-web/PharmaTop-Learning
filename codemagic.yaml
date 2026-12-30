@@ -1,8 +1,8 @@
 workflows:
   pharmatop-ios-simulator-private:
-    name: PharmaTop Learning private IPA for personal testing
+    name: PharmaTop Learning multi-iPhone learner QA
     instance_type: mac_mini_m2
-    max_build_duration: 40
+    max_build_duration: 55
     environment:
       xcode: latest
       groups:
@@ -114,52 +114,188 @@ workflows:
           p.write_text(s)
           print('Fixture QA navigation now retains the session.')
           PY
-      - name: Build unsigned physical iPhone Release
+
+          # Add student-flow coverage using expectations derived from the private bundled exercise.
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root=Path('ios-source')
+          p=root/'UITests/PharmaTopLearningUITests.swift'
+          s=p.read_text()
+          assert 'nativeMediaClose' in s
+          src=(root/'App/Web/pt-hub/bank-review-data.js').read_text()
+          data=json.JSONDecoder().raw_decode(src[src.index('{'):])[0]
+          lesson=data['dispense'][0]
+          correct=lesson['options'][lesson['answer']]
+          wrong=lesson['options'][(lesson['answer']+1)%len(lesson['options'])]
+          q2=data['dispense'][1]['text']
+          # The expected answer is derived on the protected build computer from the bundled asset, not committed raw.
+          def literal(v): return json.dumps(v,ensure_ascii=False)
+          test=r'''
+              private func visibleTap(_ app:XCUIApplication,_ el:XCUIElement,_ context:String, directionUp:Bool=true) {
+                  _ = el.waitForExistence(timeout:6)
+                  for _ in 0..<6 {
+                      if el.exists && el.isHittable { break }
+                      if directionUp { app.swipeUp() } else { app.swipeDown() }
+                  }
+                  XCTAssertTrue(el.isHittable,"Not hittable: "+context)
+                  el.tap()
+              }
+              private func hasText(_ app:XCUIApplication,_ label:String,_ seconds:TimeInterval=20)->Bool {
+                  app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@",label)).firstMatch.waitForExistence(timeout:seconds)
+              }
+              func testExtendedStudentJourney() {
+                  let app=launchApp()
+                  loginFixture(app)
+                  print("QA matrix: fixture sign-in verified")
+                  let edit=button(app,"عدّل شخصيتك")
+                  if edit.exists {visibleTap(app,edit,"avatar editor")}
+                  else {visibleTap(app,button(app,"تخصيص شخصيتي"),"avatar editor")}
+                  XCTAssertTrue(hasText(app,"شكل الوجه"),"face customization")
+                  visibleTap(app,button(app,"متابعة"),"avatar next")
+                  XCTAssertTrue(hasText(app,"لون البشرة"),"skin customization")
+                  visibleTap(app,button(app,"متابعة"),"skin next")
+                  XCTAssertTrue(hasText(app,"تسريحة الشعر"),"hair customization")
+                  let snap=XCTAttachment(screenshot:app.screenshot());snap.name="Fixture avatar wizard";snap.lifetime = .keepAlways;add(snap)
+                  visibleTap(app,button(app,"حفظ الشخصية"),"save fixture avatar")
+                  XCTAssertTrue(button(app,"ميدان فارمي").waitForExistence(timeout:25))
+                  print("QA matrix: avatar wizard verified")
+                  visibleTap(app,button(app,"ميدان فارمي"),"field tab",directionUp:false)
+                  visibleTap(app,button(app,"التدريب والتحديات"),"training menu")
+                  visibleTap(app,button(app,"الصيدلية الافتراضية 2D"),"virtual pharmacy")
+                  visibleTap(app,button(app,"محاكاة صرف الدواء"),"dispensing simulation")
+                  let join=button(app,"أوافق وأبدأ التدريب")
+                  if join.waitForExistence(timeout:12) { visibleTap(app,join,"fixture league join") }
+                  XCTAssertTrue(hasText(app,"محاكاة صرف الدواء",30),"simulation opened")
+                  let wrongAnswer=button(app,__WRONG__)
+                  visibleTap(app,wrongAnswer,"wrong answer")
+                  XCTAssertTrue(hasText(app,"إجابة خاطئة"),"wrong answer feedback")
+                  let rightAnswer=button(app,__RIGHT__)
+                  visibleTap(app,rightAnswer,"correct answer")
+                  XCTAssertTrue(hasText(app,"إجابة صحيحة"),"correct answer feedback")
+                  visibleTap(app,button(app,"متابعة"),"next simulation question")
+                  if !hasText(app,__NEXTQ__,6) { app.swipeDown() }
+                  XCTAssertTrue(hasText(app,__NEXTQ__,20),"advanced to next question")
+                  print("QA matrix: simulation wrong/correct/next verified")
+                  let shot=XCTAttachment(screenshot:app.screenshot());shot.name="Fixture practice";shot.lifetime = .keepAlways;add(shot)
+                  visibleTap(app,button(app,"ميدان فارمي"),"field tab after simulation",directionUp:false)
+                  visibleTap(app,button(app,"التدريب والتحديات"),"training menu")
+                  visibleTap(app,button(app,"فك شفرة الروشتات"),"Rx decoder")
+                  visibleTap(app,button(app,"عرض الوصفات التدريبية"),"native Rx")
+                  XCTAssertTrue(hasText(app,"وصفة اختبار اصطناعية"),"native Rx case")
+                  visibleTap(app,button(app,"1. A"),"fixture Rx selection")
+                  visibleTap(app,button(app,"تحقق من الإجابة"),"fixture Rx submit")
+                  XCTAssertTrue(hasText(app,"إجابة صحيحة"),"native Rx feedback")
+                  if !hasText(app,"نتيجة محلية؛ لا نقاط حقيقية",5) {app.swipeUp()}
+                  XCTAssertTrue(hasText(app,"نتيجة محلية؛ لا نقاط حقيقية"),"fixture only confirmation")
+                  print("QA matrix: native Rx feedback verified")
+                  let rx=XCTAttachment(screenshot:app.screenshot());rx.name="Fixture Rx result";rx.lifetime = .keepAlways;add(rx)
+              }
+          '''
+          test=test.replace('__WRONG__',literal(wrong)).replace('__RIGHT__',literal(correct)).replace('__NEXTQ__',literal(q2[:65]))
+          assert '__' not in test
+          assert s.endswith('}\n')
+          p.write_text(s[:-2]+test+'}\n')
+          print('Expanded UI tests prepared.')
+          PY
+      - name: Test student workflows on compact and large iPhone simulators
         script: |
           set -euo pipefail
           umask 077
           mkdir -p private-result protected-output
-          trap 'rm -rf ios-source private-result private-result-package /tmp/pt-ios-decrypt-venv /tmp/pt-ios-device-derived /tmp/pt-ios-device-output.zip' EXIT
+          trap 'rm -rf ios-source private-result /tmp/pt-ios-decrypt-venv /tmp/pt-matrix-derived /tmp/pt-matrix-result.zip /tmp/pt-matrix-recipient.crt.pem' EXIT
           if ! command -v xcodegen >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen >/dev/null; fi
           xcodebuild -version
+          xcrun simctl list devices available -j > /tmp/pt-matrix-devices.json
+          python3 - <<'PY' > /tmp/pt-matrix-targets.txt
+          import json
+          d=json.load(open('/tmp/pt-matrix-devices.json'))['devices']
+          devices={}
+          for r,rows in sorted(d.items(),reverse=True):
+              if 'iOS' not in r: continue
+              for x in rows:
+                  if x.get('isAvailable') and x['name'].startswith('iPhone'):
+                      devices.setdefault(x['name'],x['udid'])
+          def small_score(n):
+              v=n.lower()
+              return (0 if any(k in v for k in (' se','mini','16e','17e','18e')) else 1 if not any(k in v for k in ('max','plus','air')) else 2, n)
+          def large_score(n):
+              v=n.lower()
+              return (0 if 'max' in v else 1 if 'plus' in v else 2 if 'air' in v else 3,n)
+          assert devices, 'No iPhone simulators'
+          small=sorted(devices,key=small_score)[0]
+          other=[n for n in devices if n!=small]
+          large=sorted(other,key=large_score)[0] if other else None
+          print(small+'|'+devices[small])
+          if large:print(large+'|'+devices[large])
+          PY
+          echo 'Selected distinct iPhone devices:'
+          cut -d '|' -f 1 /tmp/pt-matrix-targets.txt
+          cp /tmp/pt-matrix-targets.txt private-result/device-targets.txt
+          count=$(wc -l < /tmp/pt-matrix-targets.txt | tr -d ' ')
+          test "$count" -ge 2 || { echo "Only one iPhone model available; coverage limited"; }
+          first="$(head -1 /tmp/pt-matrix-targets.txt | cut -d '|' -f 2)"
           cd ios-source
           xcodegen generate >/dev/null
           set +e
-          xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/pt-ios-device-derived CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='' build > ../private-result/device-build.log 2>&1
-          status=$?
+          xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Debug -destination "platform=iOS Simulator,id=$first" -derivedDataPath /tmp/pt-matrix-derived CODE_SIGNING_ALLOWED=NO build-for-testing > ../private-result/build.log 2>&1
+          compile=$?
           set -e
           cd ..
-          echo "$status" > private-result/exit.txt
-          appdir=/tmp/pt-ios-device-derived/Build/Products/Release-iphoneos/PharmaTopLearning.app
-          if [ "$status" -eq 0 ]; then
-              test -f "$appdir/PharmaTopLearning"
-              test -f "$appdir/Web/index.html"
-              file "$appdir/PharmaTopLearning"
-              xcrun vtool -show-build "$appdir/PharmaTopLearning"
-              /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$appdir/Info.plist"
-              /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$appdir/Info.plist"
-              echo "Unsigned physical iPhone Release compiled successfully; signing required."
-              echo "No credentials or app installation."
-              mkdir -p private-result-package/Payload
-              ditto "$appdir" private-result-package/Payload/PharmaTopLearning.app
-              (cd private-result-package && ditto -c -k --keepParent Payload ../private-result/PharmaTopLearning-iPhone-Unsigned.ipa)
-              unzip -tq private-result/PharmaTopLearning-iPhone-Unsigned.ipa
-              shasum -a 256 private-result/PharmaTopLearning-iPhone-Unsigned.ipa
-              echo "Unsigned IPA Payload layout verified."
+          echo "Build-for-testing exit: $compile"
+          failures=0
+          if [ "$compile" -eq 0 ]; then
+              i=0
+              while IFS='|' read -r name udid; do
+                  i=$((i+1))
+                  echo "QA matrix device $i: $name"
+                  xcrun simctl boot "$udid" || true
+                  xcrun simctl bootstatus "$udid" -b >/dev/null
+                  cd ios-source
+                  set +e
+                  xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath /tmp/pt-matrix-derived -resultBundlePath "../private-result/device-${i}.xcresult" -parallel-testing-enabled NO -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testExtendedStudentJourney -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testNativeMediaAndLibrary CODE_SIGNING_ALLOWED=NO test-without-building > "../private-result/device-${i}.log" 2>&1
+                  result=$?
+                  set -e
+                  cd ..
+                  echo "QA matrix result device $i: $result"
+                  printf '%s\t%s\t%s\n' "$i" "$name" "$result" >> private-result/results.tsv
+                  xcrun simctl io "$udid" screenshot "private-result/device-${i}.png" >/dev/null 2>&1 || true
+                  if [ -d "private-result/device-${i}.xcresult" ]; then
+                      xcrun xcresulttool get test-results summary --path "private-result/device-${i}.xcresult" > "private-result/device-${i}-summary.json" 2>/dev/null || true
+                      xcrun xcresulttool export attachments --path "private-result/device-${i}.xcresult" --output-path "private-result/device-${i}-attachments" >/dev/null 2>&1 || true
+                  fi
+                  if [ "$result" -ne 0 ]; then failures=$((failures+1)); fi
+                  xcrun simctl shutdown "$udid" || true
+              done < /tmp/pt-matrix-targets.txt
           else
-              python3 - <<'PY'
-          import pathlib,re
-          p=pathlib.Path('private-result/device-build.log')
-          for s in [x for x in p.read_text(errors='replace').splitlines() if re.search(r'\berror:|\bfatal error:|\*\* BUILD FAILED',x)][-25:]:
-              s=re.sub(r'https?://\S+','[URL]',s)
-              s=re.sub(r'[\w.%-]+@[\w.-]+\.[A-Za-z]{2,}','[EMAIL]',s)
-              s=re.sub(r'[A-Za-z0-9_-]{48,}','[TOKEN]',s)
-              print(s[:300])
-          PY
+              failures=1
           fi
-          ditto -c -k --keepParent private-result /tmp/pt-ios-device-output.zip
-          printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVVekNDQXJ1Z0F3SUJBZ0lVZkszclRxOU9QL1pzLytGUFlVcWVRMjlQU1Nvd0RRWUpLb1pJaHZjTkFRRUwKQlFBd09URTNNRFVHQTFVRUF3d3VVR2hoY20xaFZHOXdJR2xQVXlCMFpXMXdiM0poY25rZ1luVnBiR1FnYjNWMApjSFYwSUhKbFkybHdhV1Z1ZERBZUZ3MHlOakV5TXpBeE5URTNOVGRhRncweU56QXhNRFl4TlRFM05UZGFNRGt4Ck56QTFCZ05WQkFNTUxsQm9ZWEp0WVZSdmNDQnBUMU1nZEdWdGNHOXlZWEo1SUdKMWFXeGtJRzkxZEhCMWRDQnkKWldOcGNHbGxiblF3Z2dHaU1BMEdDU3FHU0liM0RRRUJBUVVBQTRJQmp3QXdnZ0dLQW9JQmdRQ29VMkt1Unl6QwpJelhMMU1HMmx1RERaaXppOGNhRFVQdVhETzJISitQNmp2bGVCQzViNGdSWWpmbTlyZHZvOEZ4SENJMTZKVW1ZClJiREpoVlA4UVJMdjF3SjFtbWZybVdyWWdCc1hWcVJ5YSt5NXlYYmpiK2EwdCtPUGdUR3JvcXViMFFVNDc5MmsKWUdXVWluOGV5QTkzaU52eERveTl3RmFpeGc1VkJRVVo3TlJqMk92ZWpZM2h3UTFhSkR0cHZpQ0J6UXllT1YvUQpobVZaTE1JT2dMSWVPK0prTDVLTHlxaW5la3prMWF0MlphUHRPb05zNjRld2xkc0hCNm5xTFFoSHA3OFlqUndoCnFTdE5kNk9YMVc0eXJlWE5sSkU0VHBPdDU0UXAxdGR5ZWp4K1N0d2VMcW1DaTIvdWVMdjl2T0xqSFVtOEVuYzUKV1BzWEpkQ2xQL3ZCcEpTeVZJRGVBcU9aY3ZyNnJ6VnRYeXliODNOTWhkYlI3RkxuU05rK3JhVUkvVU1GTUFWNQpQVEIrZEExSzlKVm5KNW1FemlBMWFOUE1JZFNnemdzUUpHZUtmUHFYVjF4VDdzWmhhdkZLYlh1ZmpJWTM2UVBRCkZFeVdra01sQ3kyUHVITlpURmlMZ2xMcVpnS0h6Y2U0aDB6NnV5aWtMVmk2dERzd1dtL3NSdUVDQXdFQUFhTlQKTUZFd0hRWURWUjBPQkJZRUZHQlRoZmdzYTJNRlZmeW9Qc01OQXVSYVRlK3JNQjhHQTFVZEl3UVlNQmFBRkdCVApoZmdzYTJNRlZmeW9Qc01OQXVSYVRlK3JNQThHQTFVZEV3RUIvd1FGTUFNQkFmOHdEUVlKS29aSWh2Y05BUUVMCkJRQURnZ0dCQUlIRVluU0xpZmdXTGhHZnBva0taTkFZU2dncndxZUF5NEtoOFNveXJMV1ZTOHZHZ2x6b3VGOSsKb1FlQzRwVCtPV2FhRkRNQ2VYR01nSWtwditnL05HcTZJMWcwUEZxQjkzQTFxWXBmbVFjL2dEK1lnRkora25jTApYK1BERDdUS2FKK0o5OXR0ZHZ2bE1TUkVuQWxCTzkydTBTVkRSbVkxczByUG5Ga1dOeDNDZFplTmxVYnR2V1FXCnBUelltZTUyTU9COCs2YkxHVlQwU2dzemVSSnpCc3RiMDNrS1h4Y2pYKzU4ZXJUZ1NHNllhaTY0eTJIbjNkWmYKWGpaT0VxV0hNZ00rUDdjbkdUWklEeS9pS3JFOWpXM0REdDhmNzI4bnNTUVcva05xR3lrdThUako4UFVpbEtSUAozSlFpbVZLTjdkK0lCZXI0R2xOOWVEK0IrNC80dGFLa1J0R2lIMDhScDBrR2ROclQ5V0dYZU1vcjV2eUk2cUhRCnlkL1ZvNHV5dzZQaE4wZ0ZtZlkxWVhjQXhJMlVPcWx0Q1ZmalUrSGwyeGFqektKblpaZ0trdWtzUGs1NjM4aTYKUkZQK2VvS3h4blZjck9RQWd4WVI5SHJpR3ZwZVdxYXR0U0dKb2JObWpTYzBWWkU3WEI3TnpQeUtiYmJ1ZGNYeAo2bGFsb3VoTWV3PT0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=' | base64 -D > /tmp/pt-ios-ipa-recipient.crt.pem
-          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-ios-device-output.zip -outform DER -out protected-output/ios-device-result.cms /tmp/pt-ios-ipa-recipient.crt.pem
-          exit "$status"
+          python3 - <<'PY'
+          import json,pathlib,re
+          p=pathlib.Path('private-result')
+          for log in sorted(p.glob('*.log')):
+              print("QA diagnostic:",log.name)
+              lines=log.read_text(errors='replace').splitlines()
+              selected=[]
+              for line in lines:
+                  if re.search(r'QA matrix:|QA stage:|\berror:|\bfatal error:|\*\* TEST |Test Case .* (failed|passed)|Executed \d+ test|Failing tests:|Testing failed:',line):
+                      line=re.sub(r'[^\s]+/([^/\s]+\.swift):',r'\1:',line)
+                      line=re.sub(r'https?://\S+','[URL]',line)
+                      line=re.sub(r'[\w.%-]+@[\w.-]+\.[A-Za-z]{2,}','[EMAIL]',line)
+                      line=re.sub(r'[A-Za-z0-9_-]{48,}','[TOKEN]',line)
+                      selected.append(line.strip()[:350])
+              for line in list(dict.fromkeys(selected))[-35:]: print(line)
+          for s in sorted(p.glob('*-summary.json')):
+              if s.stat().st_size:
+                  try:
+                      v=json.loads(s.read_text()); print("QA summary",s.name,{k:v.get(k) for k in ('result','totalTestCount','passedTests','failedTests','skippedTests')})
+                  except ValueError: pass
+          PY
+          if [ -f private-result/results.tsv ]; then cat private-result/results.tsv; fi
+          ditto -c -k --keepParent private-result /tmp/pt-matrix-result.zip
+          printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVRekNDQXF1Z0F3SUJBZ0lVS1NhTUwyL1ovTnkxb0hQN285am9RZEE5dnVNd0RRWUpLb1pJaHZjTkFRRUwKQlFBd01URXZNQzBHQTFVRUF3d21VR2hoY20xaFZHOXdJRkZCSUcxaGRISnBlQ0IwWlcxd2IzSmhjbmtnY21WagpiM1psY25rd0hoY05Nall4TWpNd01UVTBNek14V2hjTk1qY3dNVEEyTVRVME16TXhXakF4TVM4d0xRWURWUVFECkRDWlFhR0Z5YldGVWIzQWdVVUVnYldGMGNtbDRJSFJsYlhCdmNtRnllU0J5WldOdmRtVnllVENDQWFJd0RRWUoKS29aSWh2Y05BUUVCQlFBRGdnR1BBRENDQVlvQ2dnR0JBTFVZeGUrZUJQckRTc20reUxkR25WVS9nYzRuRGw4Vgp1Ykd2eDNCZFY2THRNdkFsY2d3NWl6N2dDakJWckhadVFGRmlxeC9JVEZBWlRmL2xjT3VsMzJOckxLaEhvdWZlCmV2Zi9DS2tmTjVTeHN4NXhyWVR1TUEyRjk2QWhob1FNdG4yM2NwdENlMmRRRExobThlVHVxenVFdXprZXVwOFoKS3B4VUluamJmV3BsM3FYTHFyaHZ1V2V0b0k1TzdPcUdFNjY4NmpOaENEWTZrVnVONHhzMStVRzlXQ2VIakxsdApPeEo5Nk5iQkowZVFJZ1VlNGxyOGpEZ09aNDA1OWx3REgwUDBWYXpXWmhrR0NRcVBveUgwRm9kbUF0a0RtR3pkCkd1NEIxemlxV09sYmNjUnZ3eTkvWk1qT0pXOWJkV1RDVmV3Tm1uZ3hZL0ZhMkZtU05ERlkrTUFLSjIyUXl5MC8KNVZQdHp3QVp2T253elhkL01NdzNDM3NhNFROTGVuK1BOZWEza20zUnIwWXhPZDV5QllQWGxINFcydUZGQzl5NQpLODVQVmNnM2VxVUJJZlNuQzZtVHZPaERHaE9NZGxQdXB2aDkzQTJnb2puSm54c0FLSklDSGdNMmgxcmpZTnBrCldibDQ4U0F6RGt0cEJ6aXZHVUg1YnhVSU9YRG9TdDFscVFJREFRQUJvMU13VVRBZEJnTlZIUTRFRmdRVUtGaHgKVkNWUE4vQ3NIQmh4c2ZsRlg2V2dKUFV3SHdZRFZSMGpCQmd3Rm9BVUtGaHhWQ1ZQTi9Dc0hCaHhzZmxGWDZXZwpKUFV3RHdZRFZSMFRBUUgvQkFVd0F3RUIvekFOQmdrcWhraUc5dzBCQVFzRkFBT0NBWUVBSHlFdGpHTTNWY2huCnpsSk94eFpTV2lKN3lyd2oyeWwzeDFpK0REdTlzalJHQ0pmNWs5c25rQ0Y3R3BwcHJvc29IQkpMUDRIVlhpRU4KQk1lYkpLYVRwSkNnd0FLdnFqVjlUZDNjK1VOSnJCMzNHN0ZDbzhiNlZQd0NPV2RLdlZDUjZSYlNzNXpEcGw1VQo0ZlppU28reWE0R1dXMHlhSzF6ZTMrWjhUTlBqOFBxdXV1YlM2YS8xaEhucEw2T2t2VENucmRLdE53a25WcGNxCjJrbjVYNVRBQ1lRT1A4UjA4WWd0elF6R3hOOGdGbnA3TnBsQVJyZ0V3amxlMHBtc3lEbmhVWENlYnozRHB4bVUKbnJjZWlkd3ZGenUwaHR4ZDRJN0l4TDhFYmh4VWlLTmVKNkxTL255Rm5qajZsYzJlblZFUXlIeUdlcmc5aS9YTgprUHdUTmVXVE9ETGlsU3hxMXowK2x4ekxVVkR4ak9ZL3dFN0RDdE1nVkRDVUdKejlSVjArQUZRcXlSSDRWejNFCnZXOC95aHFRdHpoR01sOWRYZmNkejZGUlIyQ0lRTGJDdGNML1p4NEZRV0l6VlJrYUh1VTd0MVpTQTRBa2UzRGwKdEZSaUV4UlF6VVN2R2pWbUxGL082a25wV1BxSUdvTTNVZXg5cGk1dmF2THZkVXFaMXNjOQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg==' | base64 -D > /tmp/pt-matrix-recipient.crt.pem
+          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-matrix-result.zip -outform DER -out protected-output/ios-matrix-result.cms /tmp/pt-matrix-recipient.crt.pem
+          if [ "$count" -lt 2 ]; then exit 2; fi
+          if [ "$failures" -ne 0 ]; then exit 1; fi
     artifacts:
-      - protected-output/ios-device-result.cms
+      - protected-output/ios-matrix-result.cms
