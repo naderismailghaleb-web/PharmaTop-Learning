@@ -1,0 +1,386 @@
+name: PharmaTop Android 1.4.0 integrated UI QA
+'on':
+  workflow_dispatch: {}
+  push:
+    branches:
+    - integration/android-v140-final-qa
+    paths:
+    - .github/workflows/qa-v140-final.yml
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 50
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+    - name: Set up Java
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Prepare encrypted private build input
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      run: 'set -euo pipefail
+
+        umask 077
+
+        KEYSTORE="$RUNNER_TEMP/private-envelope.jks"
+
+        trap ''rm -f "$KEYSTORE"'' EXIT
+
+        printf ''%s'' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+
+        javac -d "$RUNNER_TEMP" build-support/PrivateBuildEnvelope.java
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/v133_personal_wrapped_key.bin "$RUNNER_TEMP/pt-envelope.key"
+
+        cat build-support/v133_personal_envelope.part* > "$RUNNER_TEMP/pt-envelope.bin"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/pt-envelope.bin" "$RUNNER_TEMP/v127_otc500_personal_test.zip"
+
+        base64 -d build-support/v134_rx_qa_patch.enc.b64 > "$RUNNER_TEMP/v134-patch.enc"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v134-patch.enc" "$RUNNER_TEMP/v134-patch.zip"
+
+        base64 -d build-support/v135_avatar_media_patch.enc.b64 > "$RUNNER_TEMP/v135-patch.enc"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v135-patch.enc" "$RUNNER_TEMP/v135-patch.zip"
+
+        base64 -d build-support/v136_final_patch.enc.b64 > "$RUNNER_TEMP/v136-patch.enc"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v136-patch.enc" "$RUNNER_TEMP/v136-patch.zip"
+
+        base64 -d build-support/v138_webview91_compat.enc.b64 > "$RUNNER_TEMP/v138-patch.enc"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v138-patch.enc" "$RUNNER_TEMP/v138-patch.zip"
+
+        base64 -d build-support/v140_keyboard_patch.enc.b64 > "$RUNNER_TEMP/v140-patch.enc"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v140-patch.enc" "$RUNNER_TEMP/v140-patch.zip"
+
+        base64 -d build-support/v141_security_patch.enc.b64 > "$RUNNER_TEMP/v141-patch.enc"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v141-patch.enc" "$RUNNER_TEMP/v141-patch.zip"
+
+        base64 -d build-support/v142_scanner_patch.enc.b64 > "$RUNNER_TEMP/v142-patch.enc"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v142-patch.enc" "$RUNNER_TEMP/v142-patch.zip"
+
+
+        test "$(sha256sum build-support/android-account-xp-v1/overlay.enc | cut -d '' '' -f 1)" = ''57d9bd5974d27c2c012dfdc08fdcdbf552b9e3376d1056618ed34ba45a4615aa''
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-account-xp-v1/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-account-xp.key"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-account-xp.key" build-support/android-account-xp-v1/overlay.enc "$RUNNER_TEMP/pt-account-xp.zip"
+
+        rm -f "$RUNNER_TEMP/pt-account-xp.key"
+
+        test "$(sha256sum "$RUNNER_TEMP/pt-account-xp.zip" | cut -d '' '' -f 1)" = ''8c9732bc1d7e7b36c555c5e7b86c0b6319b870eaa758a4ec977c2094f30420a8''
+
+
+        test "$(sha256sum build-support/android-settings-v138/overlay.enc | cut -d '' '' -f 1)" = ''26f8cf93c5a1d5a683a3926fbf4faaaf73cfb4800a5ed8a9f43a35ca9fa3ebd7''
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-settings-v138/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-settings.key"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-settings.key" build-support/android-settings-v138/overlay.enc "$RUNNER_TEMP/pt-settings.zip"
+
+        rm -f "$RUNNER_TEMP/pt-settings.key"
+
+        test "$(sha256sum "$RUNNER_TEMP/pt-settings.zip" | cut -d '' '' -f 1)" = ''e1b20be04dd8cbe1647fffb96a46e82def1b48fe91eca1f5d394f97674ad7569''
+
+
+        cat build-support/android-v140-final/part-*.bin > "$RUNNER_TEMP/pt-v140.enc"
+
+        test "$(sha256sum "$RUNNER_TEMP/pt-v140.enc" | cut -d '' '' -f 1)" = ''630fa32b1f50f91b4447ff7643694ae0c4e1e86f67af10ea92c8301e81203e35''
+
+        test "$(sha256sum build-support/android-v140-final/overlay-key-wrapped.bin | cut -d '' '' -f 1)" = ''a866837e2f0281498c25d32e8aa25e6855c84b73b8a5fc7f351e1f2e6429d52d''
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v140-final/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v140.key"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v140.key" "$RUNNER_TEMP/pt-v140.enc" "$RUNNER_TEMP/pt-v140.zip"
+
+        rm -f "$RUNNER_TEMP/pt-v140.key"
+
+        test "$(sha256sum "$RUNNER_TEMP/pt-v140.zip" | cut -d '' '' -f 1)" = ''d43090bacfd55a863bf94ee192ba8319dd7af8f869d55ffc2f2fa7dffcfb9027''
+
+        '
+    - name: Extract Android project
+      run: 'unzip -q PharmaTop_Learning_Source.zip -d source
+
+        test -f source/PharmaTop-Learning/settings.gradle
+
+        test "$(git hash-object PharmaTop_Learning_Source.zip)" = ''5b21d93b30d839b357482621de75f6a808b6f8dd''
+
+        python3 student-patches/v112_arena_sync.py source/PharmaTop-Learning
+
+        cp student-patches/LiveContentActivity.java source/PharmaTop-Learning/app/src/main/java/co/pharmatop/learning/
+
+        python3 student-patches/v113_live_content.py source/PharmaTop-Learning
+
+        python3 build-support/v114_media_player.py source/PharmaTop-Learning
+
+        patch -d source/PharmaTop-Learning -p1 < build-support/v115_reels.patch
+
+        patch -d source/PharmaTop-Learning -p1 < build-support/v116_avatar.patch
+
+        patch -d source/PharmaTop-Learning -p1 < build-support/v117_account_plan.patch
+
+        patch -d source/PharmaTop-Learning -p1 < build-support/v118_hub_ui.patch
+
+        unzip -q build-support/v118_hub_assets.zip -d source/PharmaTop-Learning
+
+        python3 build-support/v118_hub_test.py source/PharmaTop-Learning
+
+        patch -d source/PharmaTop-Learning -p1 < build-support/v125_ui_motion.patch
+
+        cat build-support/v124_launcher.part* > "$RUNNER_TEMP/v124_launcher.zip"
+
+        unzip -qo "$RUNNER_TEMP/v124_launcher.zip" -d source/PharmaTop-Learning
+
+        cat build-support/v125_sound.part* > "$RUNNER_TEMP/v125_sound.zip"
+
+        unzip -qo "$RUNNER_TEMP/v125_sound.zip" -d source/PharmaTop-Learning
+
+        patch -d source/PharmaTop-Learning -p1 < build-support/v126_brand_gradient_increment.patch
+
+        python3 build-support/v120_hub_test.py source/PharmaTop-Learning
+
+        unzip -qo "$RUNNER_TEMP/v127_otc500_personal_test.zip" -d source/PharmaTop-Learning
+
+        unzip -qo "$RUNNER_TEMP/v134-patch.zip" -d source/PharmaTop-Learning
+
+        unzip -qo "$RUNNER_TEMP/v135-patch.zip" -d source/PharmaTop-Learning
+
+        unzip -qo "$RUNNER_TEMP/v136-patch.zip" -d source/PharmaTop-Learning
+
+        unzip -qo "$RUNNER_TEMP/v138-patch.zip" -d source/PharmaTop-Learning
+
+        unzip -qo "$RUNNER_TEMP/v140-patch.zip" -d source/PharmaTop-Learning
+
+        unzip -qo "$RUNNER_TEMP/v141-patch.zip" -d source/PharmaTop-Learning
+
+        unzip -qo "$RUNNER_TEMP/v142-patch.zip" -d source/PharmaTop-Learning
+
+
+        mkdir -p "$RUNNER_TEMP/pt-v140"
+
+        unzip -q "$RUNNER_TEMP/pt-v140.zip" -d "$RUNNER_TEMP/pt-v140"
+
+        python3 "$RUNNER_TEMP/pt-v140/apply_core_performance.py" source/PharmaTop-Learning
+
+        rm -f "$RUNNER_TEMP/pt-v140.zip"
+
+        '
+    - name: Apply protected account and XP candidate to exact source
+      run: "set -euo pipefail\numask 077\nmkdir -p \"$RUNNER_TEMP/pt-account-xp\"\nunzip -q \"$RUNNER_TEMP/pt-account-xp.zip\" -d \"$RUNNER_TEMP/pt-account-xp\"\nS=source/PharmaTop-Learning\npython3 \"$RUNNER_TEMP/pt-account-xp/apply_android_account_candidate.py\" \"$S\"\n# Account status rendering tolerates tiny DOM test doubles without a CSS class list, unlike real WebViews.\npython3 - \"$S/app/src/main/assets/account.js\" <<'PY_CLASSLIST'\nfrom pathlib import Path\nimport sys\np=Path(sys.argv[1]);s=p.read_text()\nold=\"el('memberAuth').classList.toggle('pt-first-google-password',firstGoogleRequired)\"\nassert s.count(old)==1\np.write_text(s.replace(old,\"el('memberAuth').classList?.toggle('pt-first-google-password',firstGoogleRequired)\"))\nPY_CLASSLIST\ntest \"$(sha256sum \"$S/app/src/main/assets/offline.js\" | cut -d ' ' -f 1)\" = 'ac46a5f6d11599482b079ba6f7fcd0f176f6a5b9ddc8ee37dc1b64f0bbd2913e'\npython3 \"$RUNNER_TEMP/pt-account-xp/apply_xp_client_candidate.py\" \"$S/app/src/main/assets\"\
+        \ncp \"$RUNNER_TEMP/pt-account-xp/check-google.cjs\" \"$S/tests/qa-google-password-first.cjs\"\ncp \"$RUNNER_TEMP/pt-account-xp/check-xp.cjs\" \"$S/tests/qa-xp-50-25.cjs\"\nrm -f \"$RUNNER_TEMP/pt-account-xp.zip\"\nrm -rf \"$RUNNER_TEMP/pt-account-xp\"\n\npython3 - \"$S/app/src/main/assets\" <<'PY_COMPACT'\nfrom pathlib import Path\nimport sys\np=Path(sys.argv[1]); h=p/'index.html';s=h.read_text();old='<div class=\"glass detail\"><p aria-live=\"polite\" id=\"authState\"';print('shell candidates',s.count(old));\nif s.count(old)!=1:\n i=s.index('id=\"authState\"'); print(s[i-90:i+80]);raise SystemExit(1)\ns=s.replace(old,'<div class=\"glass detail pt-account-auth-shell\"><p aria-live=\"polite\" id=\"authState\"',1);h.write_text(s)\na=p/'account.js';s=a.read_text();old=\"el('memberAuth').classList?.toggle('pt-first-google-password',firstGoogleRequired);\";assert s.count(old)==1;s=s.replace(old,old+\"el('account')?.classList?.toggle('pt-first-google-step',firstGoogleRequired);\",1);a.write_text(s)\n\
+        c=p/'pt-hub/hub.css';s=c.read_text();s+='''\\n/* Compact dedicated first-time password: preserve focus and full document scroll. */\n#account.pt-first-google-step > :not(.pt-account-auth-shell){display:none!important;}\n#account.pt-first-google-step .pt-account-auth-shell{padding:12px;margin-block:4px;}\n#account.pt-first-google-step #accountRefresh{display:none!important;}\n#account.pt-first-google-step #ptFirstGooglePassword{padding:12px;margin:0;display:grid;gap:8px;}\n#account.pt-first-google-step #ptFirstGooglePassword[hidden]{display:none!important;}\n#account.pt-first-google-step #ptFirstGooglePassword h2{margin:0;font-size:clamp(18px,5vw,22px);line-height:1.3;}\n#account.pt-first-google-step #ptFirstGooglePassword p{margin:0;line-height:1.45;}\n#account.pt-first-google-step #ptFirstGooglePassword label{margin:0;display:block;}\n#account.pt-first-google-step #ptFirstGooglePassword input{box-sizing:border-box;width:100%;min-height:44px;font-size:16px;scroll-margin-block:24px;}\n\
+        #account.pt-first-google-step #ptFirstGooglePassword button{min-height:44px;margin:0;}\n''';c.write_text(s)\nprint('Compact onboarding applied; only affects first Google password screen.')\nPY_COMPACT\nmkdir -p \"$RUNNER_TEMP/pt-settings\"\nunzip -q \"$RUNNER_TEMP/pt-settings.zip\" -d \"$RUNNER_TEMP/pt-settings\"\nrm -f \"$RUNNER_TEMP/pt-settings.zip\"\npython3 \"$RUNNER_TEMP/pt-settings/apply-hearts-visibility.py\" \"$S/app/src/main/assets\"\npython3 \"$RUNNER_TEMP/pt-settings/apply-account-settings.py\" \"$S\"\npython3 \"$RUNNER_TEMP/pt-settings/version.py\" \"$S\"\nnode --check \"$S/app/src/main/assets/pt-hub/account-settings-v2.js\"\n\npython3 \"$RUNNER_TEMP/pt-v140/apply_tail.py\" \"$S\"\ncp \"$RUNNER_TEMP/pt-v140/qa/04-more-sheet.yaml\" \"$S/tests/maestro/04-more-sheet.yaml\"\nnode --check \"$S/app/src/main/assets/pt-hub/more-sheet.js\"\nnode --check \"$S/app/src/main/assets/notifications.js\"\nnode --check \"$S/app/src/main/assets/offline-sync.js\"\n\ncp \"$RUNNER_TEMP/pt-v140/qa/05-pharmy.yaml\"\
+        \ \"$S/tests/maestro/05-pharmy.yaml\"\nnode --check \"$S/app/src/main/assets/pharmy-new/companion.js\"\nnode --check \"$S/app/src/main/assets/pt-hub/tab-glass.js\"\ntest -s \"$S/app/src/main/res/drawable-nodpi/pharmy_splash_orb.png\"\n"
+    - name: Check new account and XP rules plus unrelated regression
+      working-directory: source/PharmaTop-Learning
+      run: 'set -euo pipefail
+
+        node --check app/src/main/assets/account.js
+
+        node --check app/src/main/assets/offline.js
+
+        node --check app/src/main/assets/app.js
+
+        node tests/qa-google-password-first.cjs
+
+        node tests/qa-xp-50-25.cjs
+
+        node tests/v086-avatar-studio.test.cjs
+
+        node tests/v087-arena.test.cjs
+
+        node tests/v131-firebase-notifications.test.cjs
+
+        '
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@v4
+      with:
+        packages: platform-tools platforms;android-36 build-tools;35.0.0
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v5
+      with:
+        gradle-version: '8.13'
+    - name: Compile Android debug candidate without release signing or installation
+      working-directory: source/PharmaTop-Learning
+      run: 'set -euo pipefail
+
+        gradle --no-daemon :app:assembleDebug
+
+        test -s app/build/outputs/apk/debug/app-debug.apk
+
+        echo ''Android debug compile succeeded, no app uploaded or installed.''
+
+        '
+    - name: Prepare release security assets
+      working-directory: source/PharmaTop-Learning
+      run: 'set -euo pipefail
+
+        python3 tests/security/test_rx_release.py
+
+        python3 tests/security/prepare_rx_release.py app/src/main/assets --apply
+
+        node tests/v079-security-ui.test.cjs
+
+        '
+    - name: Scan source for leaked secrets (Gitleaks pinned and redacted)
+      run: 'set -euo pipefail
+
+        umask 077
+
+        mkdir -p "$RUNNER_TEMP/pt-security"
+
+        curl -fsSL --retry 2 --max-time 90 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/pt-security/gitleaks.tgz"
+
+        cd "$RUNNER_TEMP/pt-security"
+
+        echo ''551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz'' | sha256sum -c -
+
+        tar -xzf gitleaks.tgz gitleaks
+
+        set +e
+
+        ./gitleaks dir "$GITHUB_WORKSPACE/source/PharmaTop-Learning" --redact=100 --no-banner --max-target-megabytes=25 --report-format=json --report-path=redacted.json > scanner.log 2>&1
+
+        rc=$?
+
+        set -e
+
+        test "$rc" -eq 0 || test "$rc" -eq 1
+
+        test -f redacted.json
+
+        python3 "$GITHUB_WORKSPACE/source/PharmaTop-Learning/tests/security/classify_gitleaks.py" "$GITHUB_WORKSPACE/source/PharmaTop-Learning" redacted.json
+
+        rm -f redacted.json scanner.log
+
+        '
+      if: matrix.profile == 'pixel_2'
+    - name: Build Release APK
+      working-directory: source/PharmaTop-Learning
+      run: gradle --no-daemon :app:assembleRelease
+      if: matrix.profile == 'pixel_2'
+    - name: Sign Release APK
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      run: "set -euo pipefail\numask 077\n\nKEYSTORE=\"$RUNNER_TEMP/PharmaTop-Learning.jks\"\ntrap 'rm -f \"$KEYSTORE\"' EXIT\n\nprintf '%s' \"$KEYSTORE_BASE64\" | base64 --decode > \"$KEYSTORE\"\n\nTOOLS=\"$ANDROID_HOME/build-tools/35.0.0\"\nAPK=\"source/PharmaTop-Learning/app/build/outputs/apk/release/app-release-unsigned.apk\"\n\n\"$TOOLS/zipalign\" -P 16 -f 4 \"$APK\" \"$RUNNER_TEMP/aligned.apk\"\n\n\"$TOOLS/apksigner\" sign \\\n  --ks \"$KEYSTORE\" \\\n  --ks-key-alias \"$KEY_ALIAS\" \\\n  --ks-pass env:KEYSTORE_PASSWORD \\\n  --key-pass env:KEY_PASSWORD \\\n  --out PharmaTop-Learning.apk \\\n  \"$RUNNER_TEMP/aligned.apk\"\n\n\"$TOOLS/apksigner\" verify --verbose --print-certs PharmaTop-Learning.apk | tee \"$RUNNER_TEMP/signer.txt\"\npython3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk\ngrep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' \"$RUNNER_TEMP/signer.txt\"\n\"$TOOLS/aapt\" dump badging PharmaTop-Learning.apk | grep\
+        \ -F \"package: name='co.pharmatop.learning' versionCode='110' versionName='1.4.0'\"\n"
+      if: matrix.profile == 'pixel_2'
+    - name: Prepare network-disabled synthetic account fixture
+      working-directory: source/PharmaTop-Learning
+      run: "set -euo pipefail\npython3 tests/maestro/fixture.py .\npython3 - . <<'PY_FIXTURE'\nfrom pathlib import Path\nimport sys\nbase=Path(sys.argv[1])\n# Extend exact pre-existing network-disabled testing fixture only.\np=base/'app/src/main/java/co/pharmatop/learning/PharmaAuth.java'\ns=p.read_text()\ndef once(a,b):\n global s\n assert s.count(a)==1,a\n s=s.replace(a,b,1)\nonce('    private boolean qaSignedIn=false;', '''    private boolean qaSignedIn=false,qaRegister=false,qaFirstPassword=false,qaCancelPending=false;''')\nonce('        if(\"login\".equals(action))qaSignedIn=true;', '''        if(\"login\".equals(action))qaSignedIn=true;\n        if(\"google\".equals(action)){qaSignedIn=true;qaRegister=true;qaFirstPassword=true;qaCancelPending=false;}\n        if(\"firstGooglePassword\".equals(action)){\n            if(!qaRegister||!qaFirstPassword||!\"FixtureTest12345\".equals(m.optString(\"password\"))){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid password\"\
+        ));return;}\n            qaFirstPassword=false;\n        }\n        if(\"profile\".equals(action)){\n            if(!qaRegister||qaFirstPassword||m.optString(\"name\").length()<2||!m.isNull(\"ageBand\")){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid profile\"));return;}\n            qaRegister=false;\n        }\n        if(\"cancelSubscriptionRequest\".equals(action)){\n            if(!qaSignedIn||qaRegister||qaCancelPending){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid cancellation\"));return;}\n            qaCancelPending=true;\n        }''')\nonce('        if(\"logout\".equals(action))qaSignedIn=false;', '''        if(\"logout\".equals(action)){qaSignedIn=false;qaRegister=false;qaFirstPassword=false;qaCancelPending=false;}''')\nonce('\"plan\",\"plus\",\"name\",\"QA Student\",\"email\",\"fixture@example.invalid\",\"passwordSetup\",\"set\",\"hearts\",', '''\"plan\",qaRegister?\"registration_required\":\"plus\",\"googlePasswordRequired\"\
+        ,qaFirstPassword,\"cancellationAvailable\",!qaRegister,\"cancellationPending\",qaCancelPending,\"name\",\"QA Student\",\"email\",\"fixture@example.invalid\",\"passwordSetup\",qaFirstPassword?\"\":\"set\",\"hearts\",''')\np.write_text(s)\nmanifest=(base/'app/src/main/AndroidManifest.xml').read_text()\nassert 'android.permission.INTERNET' not in manifest\nprint('Synthetic account fixture added; network permission absent.')\nPY_FIXTURE\ncp \"$RUNNER_TEMP/pt-settings/google-account.yaml\" tests/maestro/03-google-account.yaml\nrm -rf \"$RUNNER_TEMP/pt-settings\"\ngradle --no-daemon :app:assembleDebug\ntest -s app/build/outputs/apk/debug/app-debug.apk\ngradle --stop || true\nfree -m"
+    - name: Install Maestro CLI
+      run: 'set -euo pipefail
+
+        curl -fsSL --retry 3 https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
+
+        unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-dist"
+
+        BIN="$(find "$RUNNER_TEMP/maestro-dist" -name maestro -type f -path ''*/bin/maestro'' | head -1)"
+
+        test -n "$BIN"
+
+        chmod +x "$BIN"
+
+        dirname "$BIN" >> "$GITHUB_PATH"
+
+        '
+    - name: Enable Linux KVM
+      run: 'echo ''KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+
+        sudo udevadm control --reload-rules
+
+        sudo udevadm trigger --name-match=kvm || true
+
+        if test -e /dev/kvm; then sudo chmod a+rw /dev/kvm; else echo "KVM unavailable; emulator action will select software fallback."; fi
+
+        '
+    - name: Prepare isolated emulator script
+      run: "cat > \"$RUNNER_TEMP/pt-new-qa.sh\" <<'QA_RUN'\nset -euo pipefail\nadb wait-for-device\nadb shell svc wifi disable || true\nadb shell svc data disable || true\nif [ -f PharmaTop-Learning.apk ]; then\n  adb install --no-incremental -r PharmaTop-Learning.apk\n  maestro test --format junit --output \"$RUNNER_TEMP/qa-release.xml\" source/PharmaTop-Learning/tests/maestro/01-release.yaml\n  adb uninstall co.pharmatop.learning\nfi\nadb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk\noverall=0\nfor spec in \"$PT_QA_SPEC\"; do\n  size=\"${spec%:*}\"; density=\"${spec#*:}\"\n  free -m\n  adb shell wm size \"$size\"\n  adb shell wm density \"$density\"\n  adb shell input keyevent 82 || true\n  echo \"Test configuration $spec\"\n  set +e\n  maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-debug\" source/PharmaTop-Learning/tests/maestro/03-google-account.yaml\n  code=$?\n  if [ \"\
+        $code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}-more.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-more-debug\" source/PharmaTop-Learning/tests/maestro/04-more-sheet.yaml\n    code=$?\n  fi\n  if [ \"$code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}-pharmy.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-pharmy-debug\" source/PharmaTop-Learning/tests/maestro/05-pharmy.yaml\n    code=$?\n  fi\n  set -e\n  echo \"Maestro exit for $size: $code\"\n  if [ \"$code\" -ne 0 ]; then\n    overall=1\n    python3 - \"$RUNNER_TEMP/qa-${size}.xml\" <<'PY_DIAG'\nfrom pathlib import Path\nimport sys,xml.etree.ElementTree as ET\np=Path(sys.argv[1])\nif p.exists():\n root=ET.parse(p).getroot()\n for t in root.iter('testcase'):\n  print('Test:',t.attrib.get('name',''), 'duration:',t.attrib.get('time',''))\n  for f in list(t.findall('failure'))+list(t.findall('error')):\n   print('Failure:',(f.attrib.get('message','')+'\\\
+        n'+(f.text or ''))[:4000])\nelse:print('JUnit result was not created')\nPY_DIAG\n    adb shell uiautomator dump /sdcard/ptqa.xml >/dev/null 2>&1 || true\n    adb pull /sdcard/ptqa.xml \"$RUNNER_TEMP/ptqa.xml\" >/dev/null 2>&1 || true\n    python3 - \"$RUNNER_TEMP/ptqa.xml\" <<'PT_UI'\nimport sys,os,xml.etree.ElementTree as ET\nif os.path.exists(sys.argv[1]):\n for n in ET.parse(sys.argv[1]).getroot().iter(\"node\"):\n  i=n.get(\"resource-id\",\"\")\n  if any(x in i for x in (\"ptFirstPassword\",\"ptFirstGooglePassword\",\"authState\",\"profileName\",\"saveProfile\",\"ptAgeBand\",\"ptCancel\")):print(\"QA node\",i,n.get(\"bounds\"),n.get(\"focused\"))\nPT_UI\n    find \"$RUNNER_TEMP/qa-${size}-debug\" -maxdepth 2 -type f -printf '%f\\n' | head -20 || true\n  fi\ndone\nadb logcat -d -s AndroidRuntime:E | tail -30 || true\nfree -m\nexit \"$overall\"\nQA_RUN\nchmod +x \"$RUNNER_TEMP/pt-new-qa.sh\""
+    - name: Maestro native emulator on known-compatible Android 12
+      uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+      env:
+        MAESTRO_CLI_NO_ANALYTICS: 'true'
+        JAVA_TOOL_OPTIONS: -Xmx768m
+        PT_QA_SPEC: ${{ matrix.spec }}
+      with:
+        api-level: ${{ matrix.api }}
+        target: google_apis
+        arch: x86_64
+        profile: ${{ matrix.profile }}
+        disable-animations: true
+        emulator-boot-timeout: 900
+        disable-linux-hw-accel: auto
+        emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2 -feature -Vulkan
+        script: bash "$RUNNER_TEMP/pt-new-qa.sh"
+    - name: Encrypt verified signed candidate for owner
+      if: matrix.profile == 'pixel_2'
+      run: 'set -euo pipefail
+
+        umask 077
+
+        mkdir -p protected-output
+
+        printf ''%s'' ''LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K''
+        | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+
+        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.4.0.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+
+        test -s protected-output/PharmaTop-Learning-v1.4.0.apk.cms
+
+        sha256sum PharmaTop-Learning.apk | cut -d '' '' -f 1 > protected-output/apk-sha256.txt
+
+        rm -f PharmaTop-Learning.apk "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/aligned.apk"
+
+        '
+    - name: Upload encrypted private signed APK candidate
+      if: matrix.profile == 'pixel_2'
+      uses: actions/upload-artifact@v6
+      with:
+        name: PharmaTop-v140-Signed-Private
+        path: protected-output/
+        if-no-files-found: error
+        retention-days: 1
+    - name: Clean private intermediate files
+      if: always()
+      run: 'rm -rf source "$RUNNER_TEMP/pt-account-xp" "$RUNNER_TEMP/pt-account-xp.zip" "$RUNNER_TEMP/pt-account-xp.key" "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/private-envelope.jks"
+
+
+        rm -rf "$RUNNER_TEMP/pt-settings" "$RUNNER_TEMP/pt-settings.zip" "$RUNNER_TEMP/pt-settings.key" PharmaTop-Learning.apk "$RUNNER_TEMP/aligned.apk"
+
+        rm -rf "$RUNNER_TEMP/pt-v140" "$RUNNER_TEMP/pt-v140.zip" "$RUNNER_TEMP/pt-v140.key"
+
+
+        rm -f "$RUNNER_TEMP/pt-v140.enc"
+
+        '
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - api: 31
+          profile: pixel_2
+          spec: 720x1600:280
+        - api: 31
+          profile: pixel_3
+          spec: 720x1280:260
