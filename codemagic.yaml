@@ -196,7 +196,28 @@ workflows:
         python3 /tmp/pt-integrated-overlay/compact-google-step.py ios-source/App/Web
         python3 /tmp/pt-integrated-overlay/apply-hearts-visibility.py ios-source/App/Web
         python3 /tmp/pt-integrated-overlay/apply-account-settings.py ios-source/App/Web
-        python3 /tmp/pt-integrated-overlay/apply-ios-version.py ios-source
+        python3 - ios-source <<'PY_VERSION'
+        from pathlib import Path
+        import re,sys
+        p=Path(sys.argv[1])/'project.yml';s=p.read_text()
+        def version(key,value,required):
+            global s
+            pat=r'^([ \t]*)'+re.escape(key)+r':[ \t]*[^\r\n]*(?:\r)?$'
+            found=list(re.finditer(pat,s,re.M))
+            if len(found)>1: raise ValueError('duplicate version key '+key)
+            if found:
+                s=re.sub(pat,lambda m:m.group(1)+key+': "'+value+'"',s,count=1,flags=re.M)
+            elif required: raise ValueError('missing '+key)
+            else:
+                anchors=list(re.finditer(r'^([ \t]*)CFBundleDisplayName:[^\r\n]*$',s,re.M))
+                assert len(anchors)==1,'expected one app plist properties anchor'
+                m=anchors[0]
+                s=s[:m.end()]+'\n'+m.group(1)+key+': "'+value+'"'+s[m.end():]
+            assert len(re.findall(r'^\s*'+re.escape(key)+r': "'+re.escape(value)+r'"$',s,re.M))==1
+        for key,value,required in [('MARKETING_VERSION','1.3.8',True),('CURRENT_PROJECT_VERSION','108',True),('CFBundleShortVersionString','1.3.8',False),('CFBundleVersion','108',False)]:version(key,value,required)
+        p.write_text(s)
+        print('Verified project and Info.plist version 1.3.8 / 108.')
+        PY_VERSION
         # Preserve the exact candidate before synthetic Google/age fixtures are added.
         cp -R ios-source ios-device-source
 
