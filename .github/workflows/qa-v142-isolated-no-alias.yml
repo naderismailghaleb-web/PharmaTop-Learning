@@ -1,0 +1,159 @@
+name: PharmaTop v1.3.7 compact isolated challenge QA without YAML aliases
+on:
+  push:
+    branches: ['integration/hub-v140-maestro-qa']
+    paths: ['.github/workflows/qa-v142-isolated-no-alias.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  device-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 31
+            profile: pixel_3
+            legacy: 0
+            size: 720x1280
+            density: 260
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: PharmaTop-V142-Encrypted-Build
+          run-id: 52642879700
+          github-token: ${{ github.token }}
+          path: encrypted-build
+      - name: Open encrypted test build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEYSTORE="$RUNNER_TEMP/private-envelope.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          javac -d "$RUNNER_TEMP" build-support/PrivateBuildEnvelopeV136.java
+          java -cp "$RUNNER_TEMP" PrivateBuildEnvelopeV136 unwrap "$KEYSTORE" build-support/v133_personal_wrapped_key.bin "$RUNNER_TEMP/pt-envelope.key"
+          java -cp "$RUNNER_TEMP" PrivateBuildEnvelopeV136 decrypt-output "$RUNNER_TEMP/pt-envelope.key" encrypted-build/PharmaTop-Learning.apk.enc PharmaTop-Learning.apk
+          mkdir -p source/PharmaTop-Learning/app/build/outputs/apk/debug
+          java -cp "$RUNNER_TEMP" PrivateBuildEnvelopeV136 decrypt-output "$RUNNER_TEMP/pt-envelope.key" encrypted-build/qa-fixture.apk.enc source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk
+          java -cp "$RUNNER_TEMP" PrivateBuildEnvelopeV136 decrypt-output "$RUNNER_TEMP/pt-envelope.key" encrypted-build/qa-flows.zip.enc "$RUNNER_TEMP/qa-flows.zip"
+          unzip -q "$RUNNER_TEMP/qa-flows.zip" -d source/PharmaTop-Learning
+          rm -f "$RUNNER_TEMP/qa-flows.zip"
+      - name: Center training and prescription targets on compact screen
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import yaml
+          root=Path('source/PharmaTop-Learning/tests/maestro')
+          p=next(root.rglob('02-student.yaml'))
+          docs=list(yaml.safe_load_all(p.read_text()))
+          commands=docs[1]
+          login_end=next(i for i,c in enumerate(commands) if isinstance(c,dict) and ('assertVisible' in c or 'extendedWaitUntil' in c) and 'fixture@example.invalid' in str(c))
+          field_indices=[i for i,c in enumerate(commands) if isinstance(c,dict) and 'tapOn' in c and 'ptNavField' in str(c)]
+          assert len(field_indices)>=2
+          commands=commands[:login_end+1]+commands[field_indices[-1]:]
+          patched=[]
+          count=0
+          for cmd in commands:
+              if isinstance(cmd,dict) and 'scrollUntilVisible' in cmd and 'ابدأ التحدي' in str(cmd['scrollUntilVisible']):
+                  continue
+              if isinstance(cmd,dict) and 'tapOn' in cmd:
+                  s=cmd['tapOn']
+                  selector={'text':s} if isinstance(s,str) else {k:v for k,v in s.items() if k in ('id','text')} if isinstance(s,dict) else {}
+                  if 'رحلة التعلّم المسارات' in str(selector):
+                      patched.append({'scrollUntilVisible':{'element':selector,'direction':'DOWN','timeout':20000,'centerElement':True,'visibilityPercentage':100,'speed':35}})
+                      count+=1
+                  if 'تحديات فارمي' in str(selector):
+                      selector={'id':'pharmyChallenges'}
+                      cmd={'tapOn':selector}
+                      patched.append({'scrollUntilVisible':{'element':selector,'direction':'DOWN','timeout':20000,'centerElement':True,'visibilityPercentage':100,'speed':35}})
+                      patched.append(cmd)
+                      patched.append({'assertVisible':{'id':'trackBack'}})
+                      count+=1
+                      continue
+                  if selector and 'ابدأ:' in str(selector):
+                      patched.append({'scrollUntilVisible':{'element':selector,'direction':'DOWN','timeout':20000,'centerElement':True,'visibilityPercentage':100,'speed':35}})
+                      count+=1
+              patched.append(cmd)
+          assert count>=3, f'Unexpected selectors: {count}'
+          docs[1]=patched
+          class NoAlias(yaml.SafeDumper):
+              def ignore_aliases(self, data): return True
+          p.write_text(yaml.dump_all(docs,Dumper=NoAlias,allow_unicode=True,sort_keys=False,explicit_start=True))
+          print('Isolated synthetic challenge flow after verified login; exact signed APK unchanged.')
+          PY
+      - name: Install Maestro CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-dist"
+          BIN="$(find "$RUNNER_TEMP/maestro-dist" -name maestro -type f -path '*/bin/maestro' | head -1)"
+          test -n "$BIN"
+          chmod +x "$BIN"
+          dirname "$BIN" >> "$GITHUB_PATH"
+
+      - name: Enable Linux KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          if test -e /dev/kvm; then sudo chmod a+rw /dev/kvm; else echo "KVM unavailable; emulator action will select software fallback."; fi
+
+      - name: Maestro on Android API ${{ matrix.api }}
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: "true"
+          PT_QA_LEGACY: ${{ matrix.legacy }}
+          PT_QA_SIZE: ${{ matrix.size }}
+          PT_QA_DENSITY: ${{ matrix.density }}
+          JAVA_TOOL_OPTIONS: "-Xmx768m"
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disable-linux-hw-accel: auto
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2 -feature -Vulkan
+          script: bash source/PharmaTop-Learning/tests/maestro/run.sh
+
+      - name: Summarize QA status without private logs
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/pt-qa/status.txt"; then cat "$RUNNER_TEMP/pt-qa/status.txt"; fi
+          for f in release.log student.log; do
+            if test -f "$RUNNER_TEMP/pt-qa/$f"; then grep -E '^\[(Passed|Failed)\]' "$RUNNER_TEMP/pt-qa/$f" | cut -c1-200 || true; fi
+          done
+      - name: Encrypt private QA logs
+        if: always()
+        run: |
+          set -euo pipefail
+          umask 077
+          if test -d "$RUNNER_TEMP/pt-qa"; then
+            (cd "$RUNNER_TEMP/pt-qa" && zip -qr "$RUNNER_TEMP/qa-report.zip" .)
+            java -cp "$RUNNER_TEMP" PrivateBuildEnvelopeV136 encrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/qa-report.zip" qa-report.zip.enc
+          fi
+          rm -f "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/qa-report.zip" PharmaTop-Learning.apk
+          rm -rf "$RUNNER_TEMP/pt-qa" source/PharmaTop-Learning
+
+      - name: Upload encrypted QA logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: PharmaTop-V142-Isolated-No-Alias-QA-API-${{ matrix.api }}-${{ matrix.profile }}
+          path: qa-report.zip.enc
+          if-no-files-found: warn
