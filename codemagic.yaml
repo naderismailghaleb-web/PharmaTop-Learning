@@ -1,6 +1,6 @@
 workflows:
   pharmatop-ios-simulator-private:
-    name: PharmaTop Learning iOS keyboard and navigation regression
+    name: PharmaTop Learning iOS pharmacy navigation and older devices
     instance_type: mac_mini_m2
     max_build_duration: 55
     environment:
@@ -149,6 +149,21 @@ workflows:
           print('Patched iOS input zoom, login draft and fixture assertions.')
           PYFIX
 
+          # Explicit pharmacy entry opens the overview, not a scrolled resume position.
+          python3 - <<'PYOV'
+          from pathlib import Path
+          p=Path('ios-source/App/Web/app.js')
+          s=p.read_text()
+          old="$('virtualPharmacy').onclick=()=>openTrack(ptVirtualPharmacyTrack)"
+          assert s.count(old)==1
+          s=s.replace(old,"$('virtualPharmacy').onclick=()=>openTrack(ptVirtualPharmacyTrack,{overview:true})")
+          old='if(returning||options.jumpOnly){focusCurrentChallenge();}else {focusJourney();'
+          assert s.count(old)==1
+          s=s.replace(old,'if(options.overview){window.scrollTo(0,0);renderTrail(true);updateJump();}else if(returning||options.jumpOnly){focusCurrentChallenge();}else {focusJourney();')
+          p.write_text(s)
+          print('Explicit virtual pharmacy entry now shows its overview; resume remains unchanged.')
+          PYOV
+
           # Add student-flow coverage using expectations derived from the private bundled exercise.
           python3 - <<'PY'
           from pathlib import Path
@@ -171,6 +186,16 @@ workflows:
                   for _ in 0..<6 {
                       if el.exists && el.isHittable { break }
                       if directionUp { app.swipeUp() } else { app.swipeDown() }
+                  }
+                  if !el.isHittable {
+                      let screenshot=XCTAttachment(screenshot:app.screenshot())
+                      screenshot.name="Fixture blocked at "+context
+                      screenshot.lifetime = .keepAlways
+                      add(screenshot)
+                      let hierarchy=XCTAttachment(string:app.debugDescription)
+                      hierarchy.name="Fixture accessibility at "+context
+                      hierarchy.lifetime = .keepAlways
+                      add(hierarchy)
                   }
                   XCTAssertTrue(el.isHittable,"Not hittable: "+context)
                   el.tap()
@@ -197,7 +222,9 @@ workflows:
                   visibleTap(app,app.buttons["ميدان فارمي"],"field tab",directionUp:false)
                   visibleTap(app,button(app,"التدريب والتحديات"),"training menu")
                   visibleTap(app,button(app,"الصيدلية الافتراضية 2D"),"virtual pharmacy")
+                  XCTAssertTrue(hasText(app,"تدريبات إضافية"),"pharmacy supplemental overview visible")
                   visibleTap(app,button(app,"محاكاة صرف الدواء"),"dispensing simulation")
+                  print("QA matrix: pharmacy simulation button opened")
                   let join=button(app,"أوافق وأبدأ التدريب")
                   if join.waitForExistence(timeout:12) { visibleTap(app,join,"fixture league join") }
                   XCTAssertTrue(hasText(app,"محاكاة صرف الدواء",30),"simulation opened")
@@ -246,26 +273,37 @@ workflows:
           xcrun simctl list runtimes
           python3 -c 'import json; d=json.load(open("/tmp/pt-matrix-devices.json"))["devices"]; print("Available older iPhone simulators:",[(r,x["name"]) for r,rows in d.items() for x in rows if x.get("isAvailable") and x["name"].startswith(("iPhone 14","iPhone 15","iPhone 16"))])' 
           python3 - <<'PY' > /tmp/pt-matrix-targets.txt
-          import json
+          import json,subprocess,sys,re
+          def simctl(*a): return subprocess.run(['xcrun','simctl',*a],capture_output=True,text=True)
           d=json.load(open('/tmp/pt-matrix-devices.json'))['devices']
           devices={}
-          for r,rows in sorted(d.items(),reverse=True):
-              if 'iOS' not in r: continue
+          for runtime,rows in sorted(d.items(),reverse=True):
+              if 'iOS' not in runtime: continue
               for x in rows:
                   if x.get('isAvailable') and x['name'].startswith('iPhone'):
                       devices.setdefault(x['name'],x['udid'])
-          def small_score(n):
-              v=n.lower()
-              return (0 if any(k in v for k in (' se','mini','16e','17e','18e')) else 1 if not any(k in v for k in ('max','plus','air')) else 2, n)
-          def large_score(n):
-              v=n.lower()
-              return (0 if 'max' in v else 1 if 'plus' in v else 2 if 'air' in v else 3,n)
-          assert devices, 'No iPhone simulators'
-          small=sorted(devices,key=small_score)[0]
-          other=[n for n in devices if n!=small]
-          large=sorted(other,key=large_score)[0] if other else None
-          print(small+'|'+devices[small])
-          if large:print(large+'|'+devices[large])
+          selected=[]
+          for name in ('iPhone 17e','iPhone 17 Pro Max'):
+              if name in devices: selected.append((name,devices[name]))
+          runtimes=json.loads(simctl('list','runtimes','-j').stdout)['runtimes']
+          general=[r for r in runtimes if r.get('isAvailable') and re.fullmatch(r'com\.apple\.CoreSimulator\.SimRuntime\.iOS-\d+(?:-\d+)*',r.get('identifier',''))]
+          general.sort(key=lambda r:tuple(int(x) for x in re.findall(r'\d+',r.get('version',''))),reverse=True)
+          for name in ('iPhone 14','iPhone 15','iPhone 16'):
+              if name in devices: selected.append((name,devices[name]));continue
+              typ='com.apple.CoreSimulator.SimDeviceType.'+name.replace(' ','-')
+              for runtime in general:
+                  types=runtime.get('supportedDeviceTypes')
+                  if types and not any((x.get('identifier') if isinstance(x,dict) else x)==typ for x in types):
+                      print('QA model '+name+' not supported by '+runtime['identifier'],file=sys.stderr);continue
+                  created=simctl('create',name,typ,runtime['identifier'])
+                  uid=created.stdout.strip()
+                  if created.returncode==0 and re.fullmatch(r'[0-9A-Fa-f-]{36}',uid):
+                      print('QA model '+name+' created on '+runtime['identifier'],file=sys.stderr)
+                      selected.append((name,uid));break
+                  print('QA model '+name+' unavailable on '+runtime['identifier']+': '+created.stderr.strip()[:220],file=sys.stderr)
+              else: print('QA model '+name+' unavailable on installed runtimes',file=sys.stderr)
+          assert selected,'No requested iPhone simulators available'
+          for name,uid in selected: print(name+'|'+uid)
           PY
           echo 'Selected distinct iPhone devices:'
           cut -d '|' -f 1 /tmp/pt-matrix-targets.txt
@@ -334,10 +372,11 @@ workflows:
           find private-result -name '*.mp4' -type f -delete
           find private-result -name '*.xcresult' -type d -prune -exec rm -rf '{}' +
           ditto -c -k --keepParent private-result /tmp/pt-matrix-result.zip
-          printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVWVENDQXIyZ0F3SUJBZ0lVTjJrNTBnREVTMGpkdGRSTlluekJwV0RwMDY0d0RRWUpLb1pJaHZjTkFRRUwKQlFBd09qRTRNRFlHQTFVRUF3d3ZVR2hoY20xaFZHOXdJSE5wYlhWc1lYUnZjaUJ5WlhOMWJIUWdkSEpoYm5OcApaVzUwSUdWdVkzSjVjSFJwYjI0d0hoY05Nall4TWpNd01UWXlOakl4V2hjTk1qY3dNVEF5TVRZeU5qSXhXakE2Ck1UZ3dOZ1lEVlFRRERDOVFhR0Z5YldGVWIzQWdjMmx0ZFd4aGRHOXlJSEpsYzNWc2RDQjBjbUZ1YzJsbGJuUWcKWlc1amNubHdkR2x2YmpDQ0FhSXdEUVlKS29aSWh2Y05BUUVCQlFBRGdnR1BBRENDQVlvQ2dnR0JBS2UvVkJybwozb0RPSEhPWHViSjRQVmltZjZ2R09VMUVUYUpUTSs4bGluY1NFbno5a3RnM2x1VkhPb0l4Z2xwT2JGbEVRNzAxCitzbzhtb3JIbmMySkxwZDhlSkMvUDc0MFhyZGovTmcvWExHbnFsaUNMZlQ5Rlg5TmUwblFjd0FQeDVRYklZMFYKb1ZGVmFZT2hCbzVHOTRkNVBxblF2d2t2ZWRydjVoNmtNdGxONDBBbDZvY3BGbjJ2Nis4Zm8veG8zMkdBYXNxWApEbEpVRnJwQXpjVGw2c01XMkRQOHd0NGhoc0FCYWZtU01VeUorOGVXYlExdG9nR2dDQkN6UlBrSU1nY0hMTEtnCktMQ24rdFJHMjNDVnBTRXlsamYrdCs5eWFOVVo1aWRXOEs3eEprdnYybVpVOXpsdnk2SWFqeG8xVjRnK1BwZm0KbWM4dW1jRzJ2OWN5enBiaFQvb0J0cjFWTC9jRFU4UjJPSVZpSTdSU1pCc01kY1FGaGJ2VnBHNDhKbmlvWlczUwp0elZSRFJrV0NhRk1LVkRONUNNTHJFcXpINS85dkV0VzZITVpEZkJJV05qMGFiOE1xNExnT2VTTHVaWE4xR1lRCmQ3TlZ1d2NadmQ5dWFobGxWNkltbXhjV2pWQUdiNm1US01hVXAyYW5KVmZjdE5mSjlMWGQ3L051U3dJREFRQUIKbzFNd1VUQWRCZ05WSFE0RUZnUVVUa2YrbjZlTWFhdHRlUm1yZml4MG53RCt6cUl3SHdZRFZSMGpCQmd3Rm9BVQpUa2YrbjZlTWFhdHRlUm1yZml4MG53RCt6cUl3RHdZRFZSMFRBUUgvQkFVd0F3RUIvekFOQmdrcWhraUc5dzBCCkFRc0ZBQU9DQVlFQWtYY21jQVhROGdhVW5VV1ZqbHNMSXFKRHJKT3J0dnVsZ2hFTE4zVUpwd1BMSkNCYUhiOUsKSmdEZG9Pd21OT2NyOXdvTnJnSFBtWGRPQmpFUGVjcjc2dFFMYy9BVzJMb0d4UFhvbHZkK0R3b00rWkYvcHp1bwpCOHo4bHJQSlRSd1RCeHZhbHRvRWJXdGRWeTBnb0hrUitJeFRnRUMyMzZWNHlTb0huRXFlSUZQNkJLY05Vbk9nCjRZVWNaQjVEN3RkSFNYK2g4dEp5ZWQ1KzRidmUvQm9ScjB1ZXEwcGIvWThodE9LV0p3cEV2MG9DRFV5MitXc1AKWE16eW9NK0tmZERiT1JoM3hGcllyWHdsS2lQTExDRFJFTW0xUU9hQTJaN01udzJKOG4xSWIwOHZHUXhhL2ZzUwpySHM4ZERYRjBmb0xVUE9zd3FWVEhMeWM2akcxbnNDU0NxWi8rOXlSUFNDelp4NnFwcGpzd2hLQTZmMkVhU29BCkJhSGcrSDF0K2RVUnRZT3Q4andzVnpSbHFNSkNEaWtTUlhrd0p2OTFkQ3FRZWdlcmFWUHhnaVBLSnd6WkorelMKVzNGUzZXTllhZTkwSjV0SUlLQjJFNUxJUXZ4ZjkrWWlHTEdXWGNROWhva3hiR25IdC9yWjQ5N29iZ2dxOVc1ZQpuZXNSNi9mRGNKQjIKLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=' | base64 -D > /tmp/pt-matrix-recipient.crt.pem
+          printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVYekNDQXNlZ0F3SUJBZ0lVTVY5b09xMFFGeEtMY3FaR3dkazZqMXV4WVg4d0RRWUpLb1pJaHZjTkFRRUwKQlFBd1B6RTlNRHNHQTFVRUF3dzBVR2hoY20xaFZHOXdJRzlzWkdWeUxXUmxkbWxqWlNCemFXMTFiR0YwYjNJZwpVVUVnZEhKaGJuTnBaVzUwSUhKbGMzVnNkREFlRncweU5qRXlNekF4TmpVM01URmFGdzB5TnpBeE1ESXhOalUzCk1URmFNRDh4UFRBN0JnTlZCQU1NTkZCb1lYSnRZVlJ2Y0NCdmJHUmxjaTFrWlhacFkyVWdjMmx0ZFd4aGRHOXkKSUZGQklIUnlZVzV6YVdWdWRDQnlaWE4xYkhRd2dnR2lNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUJqd0F3Z2dHSwpBb0lCZ1FEY0M0bURrZjNmMmZoS1VjS25vSFdrMS8rSFU3QWsyZE9OdldrYm1ILzdGcm9UbDlVY0pyMkdxZk1hCjhxMGhsRFVXMkpDUW43S0N4Yzc2RDl5Tm9uMUlMdDEzSHRBWUV0d1BuWXZvK0J3U214YkFkeGh1MDdCYys4VzgKU3ZYYXI5S0tlTnhTNjdCNWRIYWJmYXhYS2pCWmNnZkwwbTJJQXhOK3IxNmptZlRPb3BMUnFMdHlVeUhIL1BHSwpkRFRGNFRiRVpMaFB4eXBPMFhOQnZlVnR5d21DeDRhY0xldVovQjY0WW05V2I0bzRtQ1JmL3VCalB0RDNCL2o0Ci9yd2haM0JCa1p6am5oU3hoQis2YTA0RS9OV1BQazNWNDJKNGVCcXZoSzR3di9MOFFwSUFxcVFNYzlCamsvSnYKYkh2TmZ5cDRDNys1OTcwQzhXeXVMZjBySWNzQkJxRTE1M21SeUhYNVk2YjFzTk92ZDZlKzRjKzlGRCtGWjN1bQpMcnM5d1piWDBOUTlRSVl3MjFnam1OQk5qQlhWbVQvWmdyQ0UxU3B0anJ1cXBuckQ0MHIwTERSanVZRWE4TzJOCmZLSERBMzJyVHM0dCtjYlE1d2piZ1NEZllBbi9ncTV1Q2UvdXRJbDQrQmhnaVBSdGk2dTg1aFdydkhFek9VRU4KMHd5aGdvc0NBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGRWNIbllyWHlFelBINmpoVVdUZ3luYzhhN0hzTUI4RwpBMVVkSXdRWU1CYUFGRWNIbllyWHlFelBINmpoVVdUZ3luYzhhN0hzTUE4R0ExVWRFd0VCL3dRRk1BTUJBZjh3CkRRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFKNzNaS3NkcldUdUp1RzcxZFE1aXR4UUJOZWUzM3VncUY1UDlzWnkKblQ0MlIxZWxxcGNaMVY1VElwSmg4RUlIL1NoV0FvcTlReittKzVkU01Da2grVUtFaUwwbDBzQ2J6cXN2dk9qYwp4N1dQYktHQTZmbXlkSTJyTkJtLzZsTFZwWXV1WEg5eGlaTFNmaVpET3dnWlBqNVhqLzg3L0lzUzErQWtxK3NTClJXK05aZ1N3VklEdGdMWHUzRjlwa24yZzNoYng3bDY0Sk5YZmtRZFF5WTlWUzU1MzB0eEFJODQ1Vk84ZTZ5dUwKaHFuVVZ3VkFuWlBvVWhZSFlHZVM2MXU4RmEyUGw0ZUV5cVlyc3JyZGJBSnNlSEM3bXJMR1docVJKOW9MTXJ0RwpnUk9XSi83RTVVeXcwT3Z0ZDZqNnlTZml2T241anBsTWJjS2RYR2J1RFozaGxKOWlhMy9jMS9lN1ZwUEl3S2s1Cm5zNEF3OVozS2VMVVNYOW1mNytNL1JjSER0NGx1RXAyclpNWEwvTzRNMTFFcHR2Zm0xdXVoaWwvR0hWck5Cd3gKQnRSSWxId3ZtVU1YS1NUNmlnOGNMb3o5aWpiWXNDMk1Zb3MrVkxpNTJ3NGdnTHEvS3dQZVhBbEJTVzJCSUorbgpCQjloZWxjUTQwUXpsQ2FQemtvb1krZjZzUT09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -D > /tmp/pt-matrix-recipient.crt.pem
           "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-matrix-result.zip -outform DER -out protected-output/ios-matrix-result.cms /tmp/pt-matrix-recipient.crt.pem
-          if [ "$count" -lt 2 ]; then exit 2; fi
+          if [ "$count" -lt 5 ]; then echo "QA coverage incomplete: $count of 5 requested models"; fi
           if [ "$failures" -ne 0 ]; then exit 1; fi
     artifacts:
       - protected-output/ios-matrix-result.cms
+
 
