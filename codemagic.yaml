@@ -79,6 +79,41 @@ workflows:
           y.write_text(s)
           print('Applied UIKit scene configuration.')
           PY
+
+          # Test the native media-to-library transition without recycling the app session.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('ios-source/App/MediaView.swift')
+          s=p.read_text()
+          old='Button(action:dismiss){Image(systemName:"chevron.right").frame(width:44,height:44)}'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,old+'.accessibilityIdentifier("nativeMediaClose").accessibilityLabel("Close media")'))
+          p=Path('ios-source/UITests/PharmaTopLearningUITests.swift')
+          s=p.read_text()
+          a=s.index('        app.terminate()',s.index('func testNativeMediaAndLibrary'))
+          b=s.index('        let library=',a)
+          s=s[:a]+'''        print("QA stage: media actions completed")
+                  let closeMedia=app.buttons["nativeMediaClose"]
+                  XCTAssertTrue(closeMedia.waitForExistence(timeout:30),"native media close control");closeMedia.tap()
+                  let home=button(app,"الرئيسية")
+                  XCTAssertTrue(home.waitForExistence(timeout:30),"returned to bundled app");home.tap()
+                  let app2=app
+          '''.replace('\n                  ','\n        ')+s[b:]
+          s=s.replace('        button(app,"المزيد").tap()\n        let account=button(app,"حسابي والإعدادات");XCTAssertTrue(account.waitForExistence(timeout:15));account.tap()', '''        print("QA stage: opening account")
+                  let home=button(app,"الرئيسية")
+                  if home.isHittable {home.tap()}
+                  let account=button(app,"حسابي والإعدادات")
+                  if !account.isHittable {
+                      let more=button(app,"المزيد")
+                      XCTAssertTrue(more.waitForExistence(timeout:30),"more tab");more.tap()
+                      if !account.waitForExistence(timeout:20) && more.isHittable {more.tap()}
+                  }
+                  XCTAssertTrue(account.waitForExistence(timeout:30),"account menu item");account.tap()
+                  print("QA stage: account screen reached")'''.replace('\n                  ','\n        '))
+          assert 'nativeMediaClose' in s and 'QA stage: account screen reached' in s
+          p.write_text(s)
+          print('Fixture QA navigation now retains the session.')
+          PY
       - name: Build and test unsigned simulator application
         script: |
           set -euo pipefail
@@ -121,7 +156,7 @@ workflows:
           lines=p.read_text(errors='replace').splitlines()
           selected=[]
           for line in lines:
-              if re.search(r'\berror:|\bfatal error:|\*\* TEST |Test Case .* (failed|passed)|Executed \d+ test|Failing tests:|Testing failed:',line):
+              if re.search(r'QA stage:|\berror:|\bfatal error:|\*\* TEST |Test Case .* (failed|passed)|Executed \d+ test|Failing tests:|Testing failed:',line):
                   line=re.sub(r'[^\s]+/([^/\s]+\.swift):',r'\1:',line)
                   line=re.sub(r'https?://\S+','[URL]',line)
                   line=re.sub(r'[\w.%-]+@[\w.-]+\.[A-Za-z]{2,}','[EMAIL]',line)
