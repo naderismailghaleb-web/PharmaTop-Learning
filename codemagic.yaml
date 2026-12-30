@@ -2,7 +2,7 @@ workflows:
   pharmatop-ios-simulator-private:
     name: PharmaTop Learning v1.3.8 account settings and device QA
     instance_type: mac_mini_m2
-    max_build_duration: 30
+    max_build_duration: 22
     environment:
       xcode: latest
       groups:
@@ -224,6 +224,18 @@ workflows:
         python3 /tmp/pt-integrated-overlay/apply_fixture_privacy.py ios-source
         python3 /tmp/pt-integrated-overlay/apply_google_ui_fixture.py ios-source
         python3 /tmp/pt-integrated-overlay/apply-settings-native-tests.py ios-source
+        # On WKWebView the ARIA pressed control is exposed as a Switch, not a Button.
+        python3 - ios-source/UITests/PharmaTopLearningUITests.swift <<'PY_SWITCH'
+        from pathlib import Path
+        import sys
+        p=Path(sys.argv[1]);s=p.read_text();old='        XCTAssertTrue(button(app,"أصوات التدريب").waitForExistence(timeout:15))'
+        new='''        XCTAssertTrue(privacyText(app,"أصوات التدريب").waitForExistence(timeout:15),"learning sound label")
+                let sound=app.switches.matching(NSPredicate(format:"label CONTAINS %@","أصوات التدريب")).firstMatch
+                XCTAssertTrue(sound.waitForExistence(timeout:15),"learning sound switch must be present")
+                XCTAssertTrue(sound.isHittable,"learning sound switch must be usable")
+                print("QA settings: accessible learning sound switch verified")'''
+        assert s.count(old)==1;s=s.replace(old,new);p.write_text(s)
+        PY_SWITCH
         cp /tmp/pt-integrated-overlay/test-google-first.cjs /tmp/pt-integrated-overlay/test-xp-offline.cjs ios-source/
         (cd ios-source && node test-google-first.cjs && node test-xp-offline.cjs)
         rm -rf /tmp/pt-integrated-overlay
