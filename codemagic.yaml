@@ -42,7 +42,7 @@ workflows:
           umask 077
           mkdir -p private-result protected-output
           trap 'rm -rf ios-source private-result /tmp/pt-ios-decrypt-venv /tmp/pt-ios-derived /tmp/pt-ios-result.xcresult /tmp/pt-ios-output.zip' EXIT
-          if ! command -v xcodegen >/dev/null; then brew install xcodegen >/dev/null; fi
+          if ! command -v xcodegen >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen >/dev/null; fi
           xcodebuild -version
           udid="$(xcrun simctl list devices available -j | python3 -c 'import sys,json;d=json.load(sys.stdin)["devices"];a=[x for k,v in d.items() if "iOS" in k for x in v if x.get("isAvailable") and x["name"].startswith("iPhone")];print(a[0]["udid"] if a else "")')"
           test -n "$udid"
@@ -64,6 +64,28 @@ workflows:
               xcrun xcresulttool get test-results summary --path /tmp/pt-ios-result.xcresult > private-result/summary.json 2>/dev/null || true
               xcrun xcresulttool export attachments --path /tmp/pt-ios-result.xcresult --output-path private-result/attachments >/dev/null 2>&1 || true
           fi
+          # Emit only bounded diagnostic lines; no source, full logs or credentials.
+          python3 - <<'PY'
+          import json, pathlib, re
+          p=pathlib.Path('private-result/xcodebuild.log')
+          lines=p.read_text(errors='replace').splitlines()
+          selected=[]
+          for line in lines:
+              if re.search(r'\berror:|\bfatal error:|\*\* TEST |Test Case .* (failed|passed)|Executed \d+ test|Failing tests:|Testing failed:',line):
+                  line=re.sub(r'[^\s]+/([^/\s]+\.swift):',r'\1:',line)
+                  line=re.sub(r'https?://\S+','[URL]',line)
+                  line=re.sub(r'[\w.%-]+@[\w.-]+\.[A-Za-z]{2,}','[EMAIL]',line)
+                  line=re.sub(r'[A-Za-z0-9_-]{48,}','[TOKEN]',line)
+                  selected.append(line.strip()[:400])
+          print("Compiled simulator app:",pathlib.Path('/tmp/pt-ios-derived/Build/Products/Debug-iphonesimulator/PharmaTopLearning.app/PharmaTopLearning').is_file())
+          for line in list(dict.fromkeys(selected))[-35:]: print(line)
+          summary=pathlib.Path('private-result/summary.json')
+          if summary.is_file() and summary.stat().st_size:
+              try:
+                  s=json.loads(summary.read_text())
+                  print("Test summary:",{k:s.get(k) for k in ('result','totalTestCount','passedTests','failedTests','skippedTests')})
+              except ValueError: pass
+          PY
           ditto -c -k --keepParent private-result /tmp/pt-ios-output.zip
           "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-ios-output.zip -outform DER -out protected-output/ios-result.cms build-support/ios-v137-result-recipient.crt
           echo "Simulator XCTest exit code: $status (encrypted artifact only)."
