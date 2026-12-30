@@ -1,6 +1,6 @@
 workflows:
   pharmatop-ios-simulator-private:
-    name: PharmaTop Learning iOS private simulator QA
+    name: PharmaTop Learning unsigned iPhone release QA
     instance_type: mac_mini_m2
     max_build_duration: 40
     environment:
@@ -114,66 +114,46 @@ workflows:
           p.write_text(s)
           print('Fixture QA navigation now retains the session.')
           PY
-      - name: Build and test unsigned simulator application
+      - name: Build unsigned physical iPhone Release
         script: |
           set -euo pipefail
           umask 077
           mkdir -p private-result protected-output
-          trap 'rm -rf ios-source private-result /tmp/pt-ios-decrypt-venv /tmp/pt-ios-derived /tmp/pt-ios-result.xcresult /tmp/pt-ios-output.zip' EXIT
+          trap 'rm -rf ios-source private-result /tmp/pt-ios-decrypt-venv /tmp/pt-ios-device-derived /tmp/pt-ios-device-output.zip' EXIT
           if ! command -v xcodegen >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen >/dev/null; fi
           xcodebuild -version
-          udid="$(xcrun simctl list devices available -j | python3 -c 'import sys,json;d=json.load(sys.stdin)["devices"];a=[x for k,v in d.items() if "iOS" in k for x in v if x.get("isAvailable") and x["name"].startswith("iPhone")];print(a[0]["udid"] if a else "")')"
-          test -n "$udid"
-          xcrun simctl boot "$udid" || true
-          xcrun simctl bootstatus "$udid" -b >/dev/null
           cd ios-source
           xcodegen generate >/dev/null
           set +e
-          xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath /tmp/pt-ios-derived -resultBundlePath /tmp/pt-ios-result.xcresult -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test > ../private-result/xcodebuild.log 2>&1
+          xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/pt-ios-device-derived CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='' build > ../private-result/device-build.log 2>&1
           status=$?
           set -e
           cd ..
           echo "$status" > private-result/exit.txt
-          appdir=/tmp/pt-ios-derived/Build/Products/Debug-iphonesimulator/PharmaTopLearning.app
-          if [ -d "$appdir" ]; then
-              if [ -f "$appdir/Web/index.html" ]; then echo "Bundled Web/index.html exists"; else echo "Bundled Web/index.html MISSING"; fi
-              /usr/libexec/PlistBuddy -c 'Print :UIApplicationSceneManifest' "$appdir/Info.plist" || true
-          fi
-          # Report system crash reason only, not full user/application logs.
-          xcrun simctl spawn "$udid" log show --last 15m --style compact --predicate 'eventMessage CONTAINS[c] "Bundled web app missing" OR eventMessage CONTAINS[c] "UIScene lifecycle" OR eventMessage CONTAINS[c] "Terminating app due to uncaught exception"' 2>/dev/null | tail -15 | sed -E 's/https?:[^ ]+/[URL]/g' || true
-          if [ -d /tmp/pt-ios-derived/Build/Products/Debug-iphonesimulator/PharmaTopLearning.app ]; then
-              ditto -c -k --keepParent /tmp/pt-ios-derived/Build/Products/Debug-iphonesimulator/PharmaTopLearning.app private-result/PharmaTopLearning-iOS-Simulator.zip
-              xcrun simctl io "$udid" screenshot private-result/simulator.png >/dev/null 2>&1 || true
-          fi
-          if [ -d /tmp/pt-ios-result.xcresult ]; then
-              xcrun xcresulttool get test-results summary --path /tmp/pt-ios-result.xcresult > private-result/summary.json 2>/dev/null || true
-              xcrun xcresulttool export attachments --path /tmp/pt-ios-result.xcresult --output-path private-result/attachments >/dev/null 2>&1 || true
-          fi
-          # Emit only bounded diagnostic lines; no source, full logs or credentials.
-          python3 - <<'PY'
-          import json, pathlib, re
-          p=pathlib.Path('private-result/xcodebuild.log')
-          lines=p.read_text(errors='replace').splitlines()
-          selected=[]
-          for line in lines:
-              if re.search(r'QA stage:|\berror:|\bfatal error:|\*\* TEST |Test Case .* (failed|passed)|Executed \d+ test|Failing tests:|Testing failed:',line):
-                  line=re.sub(r'[^\s]+/([^/\s]+\.swift):',r'\1:',line)
-                  line=re.sub(r'https?://\S+','[URL]',line)
-                  line=re.sub(r'[\w.%-]+@[\w.-]+\.[A-Za-z]{2,}','[EMAIL]',line)
-                  line=re.sub(r'[A-Za-z0-9_-]{48,}','[TOKEN]',line)
-                  selected.append(line.strip()[:400])
-          print("Compiled simulator app:",pathlib.Path('/tmp/pt-ios-derived/Build/Products/Debug-iphonesimulator/PharmaTopLearning.app/PharmaTopLearning').is_file())
-          for line in list(dict.fromkeys(selected))[-35:]: print(line)
-          summary=pathlib.Path('private-result/summary.json')
-          if summary.is_file() and summary.stat().st_size:
-              try:
-                  s=json.loads(summary.read_text())
-                  print("Test summary:",{k:s.get(k) for k in ('result','totalTestCount','passedTests','failedTests','skippedTests')})
-              except ValueError: pass
+          appdir=/tmp/pt-ios-device-derived/Build/Products/Release-iphoneos/PharmaTopLearning.app
+          if [ "$status" -eq 0 ]; then
+              test -f "$appdir/PharmaTopLearning"
+              test -f "$appdir/Web/index.html"
+              file "$appdir/PharmaTopLearning"
+              xcrun vtool -show-build "$appdir/PharmaTopLearning"
+              /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$appdir/Info.plist"
+              /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$appdir/Info.plist"
+              echo "Unsigned physical iPhone Release compiled successfully; signing required."
+              echo "No credentials or app installation."
+              ditto -c -k --keepParent "$appdir" private-result/PharmaTopLearning-iPhone-Unsigned.zip
+          else
+              python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path('private-result/device-build.log')
+          for s in [x for x in p.read_text(errors='replace').splitlines() if re.search(r'\berror:|\bfatal error:|\*\* BUILD FAILED',x)][-25:]:
+              s=re.sub(r'https?://\S+','[URL]',s)
+              s=re.sub(r'[\w.%-]+@[\w.-]+\.[A-Za-z]{2,}','[EMAIL]',s)
+              s=re.sub(r'[A-Za-z0-9_-]{48,}','[TOKEN]',s)
+              print(s[:300])
           PY
-          ditto -c -k --keepParent private-result /tmp/pt-ios-output.zip
-          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-ios-output.zip -outform DER -out protected-output/ios-result.cms build-support/ios-v137-result-recipient.crt
-          echo "Simulator XCTest exit code: $status (encrypted artifact only)."
+          fi
+          ditto -c -k --keepParent private-result /tmp/pt-ios-device-output.zip
+          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-ios-device-output.zip -outform DER -out protected-output/ios-device-result.cms build-support/ios-v137-result-recipient.crt
           exit "$status"
     artifacts:
-      - protected-output/ios-result.cms
+      - protected-output/ios-device-result.cms
