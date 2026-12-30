@@ -1,0 +1,57 @@
+name: PharmaTop private QA recovery
+on:
+  push:
+    branches: ['integration/hub-v140-maestro-qa']
+    paths: ['.github/workflows/qa-v142-private-transfer.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: PharmaTop-V142-Encrypted-Build
+          run-id: 52642879700
+          github-token: ${{ github.token }}
+          path: build-envelope
+      - uses: actions/download-artifact@v4
+        with:
+          name: PharmaTop-V142-QA-API-31-pixel_3
+          run-id: 52642879700
+          github-token: ${{ github.token }}
+          path: qa-envelope
+      - name: Transfer exclusively encrypted release and synthetic QA result
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          TMP="$(mktemp -d)"
+          trap 'rm -rf "$TMP"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$TMP/signing.jks"
+          javac -d "$TMP" build-support/PrivateBuildEnvelopeV136.java
+          java -cp "$TMP" PrivateBuildEnvelopeV136 unwrap "$TMP/signing.jks" build-support/v133_personal_wrapped_key.bin "$TMP/envelope.key"
+          java -cp "$TMP" PrivateBuildEnvelopeV136 decrypt-output "$TMP/envelope.key" build-envelope/PharmaTop-Learning.apk.enc "$TMP/release.apk"
+          java -cp "$TMP" PrivateBuildEnvelopeV136 decrypt-output "$TMP/envelope.key" qa-envelope/qa-report.zip.enc "$TMP/qa.zip"
+          echo '1b89d78678b6bb039734ddc440d661f660f56a0239f18e895f69e3cba6b4719a  release.apk' > "$TMP/checksum"
+          (cd "$TMP" && sha256sum -c checksum)
+          mkdir -p private-transfer
+          openssl cms -encrypt -aes-256-gcm -binary -in "$TMP/release.apk" -outform DER -out private-transfer/release.cms build-support/v142-transfer-recipient.crt
+          openssl cms -encrypt -aes-256-gcm -binary -in "$TMP/qa.zip" -outform DER -out private-transfer/qa.cms build-support/v142-transfer-recipient.crt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PharmaTop-V142-Private-Transfer
+          path: private-transfer/*.cms
+          retention-days: 1
+          if-no-files-found: error
