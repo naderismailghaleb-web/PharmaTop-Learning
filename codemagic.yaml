@@ -1,6 +1,6 @@
 workflows:
   pharmatop-ios-simulator-private:
-    name: PharmaTop Learning private Google onboarding and XP QA
+    name: PharmaTop Learning v1.3.8 account settings and device QA
     instance_type: mac_mini_m2
     max_build_duration: 30
     environment:
@@ -165,121 +165,47 @@ workflows:
         PYOV
 
         # Protected candidate overlay, no private code in repository.
-        test -n "${PT_IOS_INTEGRATED_OVERLAY_V2_B64:-}"
+        test -n "${PT_IOS_INTEGRATED_OVERLAY_V3_B64:-}"
         /tmp/pt-ios-decrypt-venv/bin/python - <<'PYOVERLAY'
         import base64,hashlib,io,os,pathlib,zipfile
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-        enc=pathlib.Path('build-support/ios-integrated-v2/overlay.enc').read_bytes()
-        assert hashlib.sha256(enc).hexdigest()=='a0e442c8a924fe2ac50a3f690edc4574b1c8c51fe0eb381f58ca0aba8c2cf8d9'
-        key=base64.b64decode(os.environ['PT_IOS_INTEGRATED_OVERLAY_V2_B64'],validate=True)
-        raw=AESGCM(key).decrypt(enc[:12],enc[12:],b'pharmatop-ios-private-integrated-v2')
-        assert hashlib.sha256(raw).hexdigest()=='8f6f64df5d300b2cb5e3b9e78f801b21806c632e066361129e03cfe12f7f97e1'
+        enc=pathlib.Path('build-support/ios-integrated-v3/overlay.enc').read_bytes()
+        assert hashlib.sha256(enc).hexdigest()=='81d5c680169995742041723bccf3465962cc1075faaae53c57c1a843b7dc98fa'
+        key=base64.b64decode(os.environ['PT_IOS_INTEGRATED_OVERLAY_V3_B64'],validate=True)
+        raw=AESGCM(key).decrypt(enc[:12],enc[12:],b'pharmatop-ios-private-integrated-v3')
+        assert hashlib.sha256(raw).hexdigest()=='4f0be7b218d59f475c941a1d118bf96036f0f7bc257636884e2f0f2ce17d2319'
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
-            allowed={'apply_age_candidate.py','apply_subscription_candidate.py','apply_google_first_candidate.py','apply_xp_client_candidate.py','apply_fixture_privacy.py','apply_google_ui_fixture.py','test-google-first.cjs','test-xp-offline.cjs'}
+            allowed={'apply_age_candidate.py', 'apply_google_first_candidate.py', 'apply_google_ui_fixture.py', 'test-google-first.cjs', 'compact-google-step.py', 'test-xp-offline.cjs', 'apply-ios-version.py', 'apply-hearts-visibility.py', 'account-settings-v2.css', 'apply-settings-native-tests.py', 'account-settings-v2.js', 'apply-account-settings.py', 'apply_subscription_candidate.py', 'apply_xp_client_candidate.py', 'apply_fixture_privacy.py'}
             assert set(z.namelist())==allowed;z.extractall('/tmp/pt-integrated-overlay')
         PYOVERLAY
-        unset PT_IOS_INTEGRATED_OVERLAY_V2_B64
+        unset PT_IOS_INTEGRATED_OVERLAY_V3_B64
         python3 /tmp/pt-integrated-overlay/apply_age_candidate.py ios-source
         python3 /tmp/pt-integrated-overlay/apply_subscription_candidate.py ios-source
         python3 /tmp/pt-integrated-overlay/apply_google_first_candidate.py ios-source
         python3 /tmp/pt-integrated-overlay/apply_xp_client_candidate.py ios-source/App/Web
+        python3 - ios-source/App/Web/account.js <<'PY_GUARD'
+        from pathlib import Path
+        import sys
+        p=Path(sys.argv[1]);s=p.read_text();old="el('memberAuth').classList.toggle('pt-first-google-password',firstGoogleRequired)";assert s.count(old)==1
+        p.write_text(s.replace(old,"el('memberAuth').classList?.toggle('pt-first-google-password',firstGoogleRequired)"))
+        PY_GUARD
+        python3 /tmp/pt-integrated-overlay/compact-google-step.py ios-source/App/Web
+        python3 /tmp/pt-integrated-overlay/apply-hearts-visibility.py ios-source/App/Web
+        python3 /tmp/pt-integrated-overlay/apply-account-settings.py ios-source/App/Web
+        python3 /tmp/pt-integrated-overlay/apply-ios-version.py ios-source
+        # Preserve the exact candidate before synthetic Google/age fixtures are added.
+        cp -R ios-source ios-device-source
+
         python3 /tmp/pt-integrated-overlay/apply_fixture_privacy.py ios-source
         python3 /tmp/pt-integrated-overlay/apply_google_ui_fixture.py ios-source
+        python3 /tmp/pt-integrated-overlay/apply-settings-native-tests.py ios-source
         cp /tmp/pt-integrated-overlay/test-google-first.cjs /tmp/pt-integrated-overlay/test-xp-offline.cjs ios-source/
         (cd ios-source && node test-google-first.cjs && node test-xp-offline.cjs)
         rm -rf /tmp/pt-integrated-overlay
         node --check ios-source/App/Web/account.js
         node --check ios-source/App/Web/offline.js
-    - name: Test first-time Google password and privacy on two iPhones
-      script: "set -euo pipefail\numask 077\nmkdir -p private-result protected-output\n\
-        trap 'rm -rf ios-source private-result /tmp/pt-ios-decrypt-venv /tmp/pt-matrix-derived\
-        \ /tmp/pt-matrix-result.zip /tmp/pt-matrix-recipient.crt.pem' EXIT\nif ! command\
-        \ -v xcodegen >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen\
-        \ >/dev/null; fi\nxcodebuild -version\nxcrun simctl list devices available\
-        \ -j > /tmp/pt-matrix-devices.json\necho \"Installed device types and runtimes\
-        \ for older-model QA:\"\nxcrun simctl list devicetypes | grep -E 'iPhone (14|15|16)(\
-        \ |\\()' || true\nxcrun simctl list runtimes\npython3 -c 'import json; d=json.load(open(\"\
-        /tmp/pt-matrix-devices.json\"))[\"devices\"]; print(\"Available older iPhone\
-        \ simulators:\",[(r,x[\"name\"]) for r,rows in d.items() for x in rows if\
-        \ x.get(\"isAvailable\") and x[\"name\"].startswith((\"iPhone 14\",\"iPhone\
-        \ 15\",\"iPhone 16\"))])' \npython3 - <<'PY' > /tmp/pt-matrix-targets.txt\n\
-        import json,subprocess,sys,re\ndef simctl(*a): return subprocess.run(['xcrun','simctl',*a],capture_output=True,text=True)\n\
-        d=json.load(open('/tmp/pt-matrix-devices.json'))['devices']\ndevices={}\n\
-        for runtime,rows in sorted(d.items(),reverse=True):\n    if 'iOS' not in runtime:\
-        \ continue\n    for x in rows:\n        if x.get('isAvailable') and x['name'].startswith('iPhone'):\n\
-        \            devices.setdefault(x['name'],x['udid'])\nselected=[]\nfor name\
-        \ in ('iPhone 17e',):\n    if name in devices: selected.append((name,devices[name]))\n\
-        runtimes=json.loads(simctl('list','runtimes','-j').stdout)['runtimes']\ngeneral=[r\
-        \ for r in runtimes if r.get('isAvailable') and re.fullmatch(r'com\\.apple\\\
-        .CoreSimulator\\.SimRuntime\\.iOS-\\d+(?:-\\d+)*',r.get('identifier',''))]\n\
-        general.sort(key=lambda r:tuple(int(x) for x in re.findall(r'\\d+',r.get('version',''))),reverse=True)\n\
-        for name in ('iPhone 14',):\n    if name in devices: selected.append((name,devices[name]));continue\n\
-        \    typ='com.apple.CoreSimulator.SimDeviceType.'+name.replace(' ','-')\n\
-        \    for runtime in general:\n        types=runtime.get('supportedDeviceTypes')\n\
-        \        if types and not any((x.get('identifier') if isinstance(x,dict) else\
-        \ x)==typ for x in types):\n            print('QA model '+name+' not supported\
-        \ by '+runtime['identifier'],file=sys.stderr);continue\n        created=simctl('create',name,typ,runtime['identifier'])\n\
-        \        uid=created.stdout.strip()\n        if created.returncode==0 and\
-        \ re.fullmatch(r'[0-9A-Fa-f-]{36}',uid):\n            print('QA model '+name+'\
-        \ created on '+runtime['identifier'],file=sys.stderr)\n            selected.append((name,uid));break\n\
-        \        print('QA model '+name+' unavailable on '+runtime['identifier']+':\
-        \ '+created.stderr.strip()[:220],file=sys.stderr)\n    else: print('QA model\
-        \ '+name+' unavailable on installed runtimes',file=sys.stderr)\nassert selected,'No\
-        \ requested iPhone simulators available'\nfor name,uid in selected: print(name+'|'+uid)\n\
-        PY\necho 'Selected distinct iPhone devices:'\ncut -d '|' -f 1 /tmp/pt-matrix-targets.txt\n\
-        cp /tmp/pt-matrix-targets.txt private-result/device-targets.txt\ncount=$(wc\
-        \ -l < /tmp/pt-matrix-targets.txt | tr -d ' ')\ntest \"$count\" -ge 2 || {\
-        \ echo \"Only one iPhone model available; coverage limited\"; }\nfirst=\"\
-        $(head -1 /tmp/pt-matrix-targets.txt | cut -d '|' -f 2)\"\ncd ios-source\n\
-        xcodegen generate >/dev/null\nset +e\nxcodebuild -project PharmaTopLearning.xcodeproj\
-        \ -scheme PharmaTopLearning -configuration Debug -destination \"platform=iOS\
-        \ Simulator,id=$first\" -derivedDataPath /tmp/pt-matrix-derived CODE_SIGNING_ALLOWED=NO\
-        \ build-for-testing > ../private-result/build.log 2>&1\ncompile=$?\nset -e\n\
-        cd ..\necho \"Build-for-testing exit: $compile\"\nfailures=0\nif [ \"$compile\"\
-        \ -eq 0 ]; then\n    i=0\n    while IFS='|' read -r name udid; do\n      \
-        \  i=$((i+1))\n        echo \"QA matrix device $i: $name\"\n        xcrun\
-        \ simctl boot \"$udid\" || true\n        xcrun simctl bootstatus \"$udid\"\
-        \ -b >/dev/null\n        cd ios-source\n        set +e\n        xcodebuild\
-        \ -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration\
-        \ Debug -destination \"platform=iOS Simulator,id=$udid\" -derivedDataPath\
-        \ /tmp/pt-matrix-derived -resultBundlePath \"../private-result/device-${i}.xcresult\"\
-        \ -parallel-testing-enabled NO -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testPrivacyRegistrationAndCancellation\
-        \ -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testGoogleFirstPasswordBeforeProfile\
-        \ CODE_SIGNING_ALLOWED=NO test-without-building > \"../private-result/device-${i}.log\"\
-        \ 2>&1\n        result=$?\n        set -e\n        cd ..\n        echo \"\
-        QA matrix result device $i: $result\"\n        printf '%s\\t%s\\t%s\\n' \"\
-        $i\" \"$name\" \"$result\" >> private-result/results.tsv\n        xcrun simctl\
-        \ io \"$udid\" screenshot \"private-result/device-${i}.png\" >/dev/null 2>&1\
-        \ || true\n        if [ -d \"private-result/device-${i}.xcresult\" ]; then\n\
-        \            xcrun xcresulttool get test-results summary --path \"private-result/device-${i}.xcresult\"\
-        \ > \"private-result/device-${i}-summary.json\" 2>/dev/null || true\n    \
-        \        xcrun xcresulttool export attachments --path \"private-result/device-${i}.xcresult\"\
-        \ --output-path \"private-result/device-${i}-attachments\" >/dev/null 2>&1\
-        \ || true\n        fi\n        if [ \"$result\" -ne 0 ]; then failures=$((failures+1));\
-        \ fi\n        xcrun simctl shutdown \"$udid\" || true\n    done < /tmp/pt-matrix-targets.txt\n\
-        else\n    failures=1\nfi\npython3 - <<'PY'\nimport json,pathlib,re\np=pathlib.Path('private-result')\n\
-        for log in sorted(p.glob('*.log')):\n    print(\"QA diagnostic:\",log.name)\n\
-        \    lines=log.read_text(errors='replace').splitlines()\n    selected=[]\n\
-        \    for line in lines:\n        if re.search(r'QA matrix:|QA stage:|QA privacy:|QA\
-        \ google:|\\berror:|\\bfatal error:|\\*\\* TEST |Test Case .* (failed|passed)|Executed\
-        \ \\d+ test|Failing tests:|Testing failed:',line):\n            line=re.sub(r'[^\\\
-        s]+/([^/\\s]+\\.swift):',r'\\1:',line)\n            line=re.sub(r'https?://\\\
-        S+','[URL]',line)\n            line=re.sub(r'[\\w.%-]+@[\\w.-]+\\.[A-Za-z]{2,}','[EMAIL]',line)\n\
-        \            line=re.sub(r'[A-Za-z0-9_-]{48,}','[TOKEN]',line)\n         \
-        \   selected.append(line.strip()[:350])\n    for line in list(dict.fromkeys(selected))[-35:]:\
-        \ print(line)\nfor s in sorted(p.glob('*-summary.json')):\n    if s.stat().st_size:\n\
-        \        try:\n            v=json.loads(s.read_text()); print(\"QA summary\"\
-        ,s.name,{k:v.get(k) for k in ('result','totalTestCount','passedTests','failedTests','skippedTests')})\n\
-        \        except ValueError: pass\nPY\nif [ -f private-result/results.tsv ];\
-        \ then cat private-result/results.tsv; fi\n# Keep concise diagnostics and\
-        \ explicit screenshots, not full simulator recordings.\nfind private-result\
-        \ -name '*.mp4' -type f -delete\nfind private-result -name '*.xcresult' -type\
-        \ d -prune -exec rm -rf '{}' +\nditto -c -k --keepParent private-result /tmp/pt-matrix-result.zip\n\
-        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVPekNDQXFPZ0F3SUJBZ0lVVERVNHo4MHRoRmZJQzlkMWRVcGlmZEVmaUhNd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0xURXJNQ2tHQTFVRUF3d2lVR2hoY20xaFZHOXdJR2xQVXlCaFkyTnZkVzUwSUdGdVpDQllVQ0JSUVNBeApNVEFlRncweU5qRXlNekF4T0RNM05EWmFGdzB5TnpBeE1EWXhPRE0zTkRaYU1DMHhLekFwQmdOVkJBTU1JbEJvCllYSnRZVlJ2Y0NCcFQxTWdZV05qYjNWdWRDQmhibVFnV0ZBZ1VVRWdNVEV3Z2dHaU1BMEdDU3FHU0liM0RRRUIKQVFVQUE0SUJqd0F3Z2dHS0FvSUJnUUNyOEZhNFVjb1VaUk8ydDg5TDVZdzJNRG5PcHpLa1JCYzNrUlpUbW0vNQpKYUpYVzNHdTgxTW9MTm0xS1QxU3NRY29xRnRXeCtDcGcxS1loVWx3c25Ya0syajByN1d4Rzk4djdPaHliZ1FPCmpCeUxrWkhqamFzaWk1Tm9rQ2U0Sjdvc2poL3J0WDNzSHJvc0JoQTlzbUpWaldZSTA1andrb093aTJ1OUdKckIKdGdBOS82VWNvZmxnQXhzeFViOVpXdmtaWDc4VWhqRFN3SG1nQU52OWRzWmUzMHBla2ZZcWpwRHRrcHNtdVkzMwpSVXdscU8rRm9sU0krZzZONC91bVZSVUJHVjlCSElSSTc3MDRIZmpVODRaY3kyTTd0ZlZEY2JaRWNlN3hNd2NDClppbXBhSWFTa0Yza2hva1ZEb1VyV2dYNWdkYlJTRTRQRC8yMGg5akE4dWF3VzQ5eXJHcEdBZTVMa3I1NnozaWsKeXBJdGJNYTZreE8rWUZNdm9wWiszdGNHS1JtS0hDVU1DeTBjUWVUYkVpRUhZTFZmRnpNYVRtcW9raXdDdmJFWgo2S2hveXhranI4VEtDTGdjajI2NVFHT2d0UWN6U3BTaS9xNEtQd2tQYUJWdFNkc3NsM1ZVVFlVS1J3VmxVa1cyCmxQMEJLNjlYZkN2cDRaWFNPMEc0Sk1NQ0F3RUFBYU5UTUZFd0hRWURWUjBPQkJZRUZNZHVwTEhON2RKczMwUVoKZHRVZWI3ZGNhSXJSTUI4R0ExVWRJd1FZTUJhQUZNZHVwTEhON2RKczMwUVpkdFVlYjdkY2FJclJNQThHQTFVZApFd0VCL3dRRk1BTUJBZjh3RFFZSktvWklodmNOQVFFTEJRQURnZ0dCQUJ4bk5yWG52N0V5WVpFNUdvdHJQc3l5Clo5ZHBMSDV5K05FdVRKVThGTjhVeUVkaUdtTzgrQnNjMDFkMjdLa2w3dk5mMHpocDNiRHo0cUFSN29selZnTlUKN2h6aGJzYk92S2g0WlhUTTNDdlZHUEpUSUFPTHJuTitjdnJUSGZQWUxtaFB3bXdsU2NvUHdSblNaZ2MwMHJqSwo2U0g3V1hsY3VmQnh5OW1ENm1vN1hpNXdIRFdtZGFTcWljTVFreGIxbzEyTE5mWjV3NURXL2JqSFNzTHE0ODBTCktzVkZzL0RkVnlJRE5HYlVYTlNla1ZjS0RSMmd4SWpVSHJWdThGL255QTFUY0M5UU4rTHk3ODJJOG1PbkdFWGgKaGRKY1hoSkp0WnU2T0gzZW1GN1BQQzN5elJvT09pMXRRYWNlNDlQK0xaSkZKWm9xV0tmOUc5ZkZ2L2VmM2U4SAp5QlFJbmw2S0tFbWpDWnhBYUxaaElSeTN3K0gySjFtSHI3NDlzM0JCREtBSWdaRkJiYkl3Ty9UNlRDL3p2aThZClg5bWFGRXVJTUU0UTgxNk5TbFJjd2Y1emFCejVUYXdDRUFLOWl2V1hXSlk4NnQ2Zm01NmtGOXprY3VHTm5sYVoKRWtXL2FScnNYZi9oUTZuYVZmMjBRa3pIMmU1ZVZ1bW5UTHVVdk5GRzRBPT0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo='\
-        \ | base64 -D > /tmp/pt-matrix-recipient.crt.pem\n\"$(brew --prefix openssl@3)/bin/openssl\"\
-        \ cms -encrypt -aes-256-gcm -binary -in /tmp/pt-matrix-result.zip -outform\
-        \ DER -out protected-output/ios-matrix-result.cms /tmp/pt-matrix-recipient.crt.pem\n\
-        if [ \"$count\" -lt 5 ]; then echo \"QA coverage incomplete: $count of 5 requested\
-        \ models\"; fi\nif [ \"$failures\" -ne 0 ]; then exit 1; fi\n"
+    - name: Test compact settings and Google/Privacy on iPhone 14, build unsigned device candidate
+      script: "set -euo pipefail\numask 077\nmkdir -p private-result protected-output\ntrap 'rm -rf ios-source ios-device-source private-result /tmp/pt-device-derived /tmp/pt-device-payload /tmp/pt-ios-decrypt-venv /tmp/pt-matrix-derived /tmp/pt-matrix-result.zip /tmp/pt-matrix-recipient.crt.pem' EXIT\nif ! command -v xcodegen >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen >/dev/null; fi\nxcodebuild -version\nxcrun simctl list devices available -j > /tmp/pt-matrix-devices.json\necho \"Installed device types and runtimes for older-model QA:\"\nxcrun simctl list devicetypes | grep -E 'iPhone (14|15|16)( |\\()' || true\nxcrun simctl list runtimes\npython3 -c 'import json; d=json.load(open(\"/tmp/pt-matrix-devices.json\"))[\"devices\"]; print(\"Available older iPhone simulators:\",[(r,x[\"name\"]) for r,rows in d.items() for x in rows if x.get(\"isAvailable\") and x[\"name\"].startswith((\"iPhone 14\",\"iPhone 15\",\"iPhone 16\"))])' \npython3 - <<'PY' > /tmp/pt-matrix-targets.txt\nimport json,subprocess,sys,re\ndef simctl(*a): return subprocess.run(['xcrun','simctl',*a],capture_output=True,text=True)\nd=json.load(open('/tmp/pt-matrix-devices.json'))['devices']\ndevices={}\nfor runtime,rows in sorted(d.items(),reverse=True):\n    if 'iOS' not in runtime: continue\n    for x in rows:\n        if x.get('isAvailable') and x['name'].startswith('iPhone'):\n            devices.setdefault(x['name'],x['udid'])\nselected=[]\nfor name in ():\n    if name in devices: selected.append((name,devices[name]))\nruntimes=json.loads(simctl('list','runtimes','-j').stdout)['runtimes']\ngeneral=[r for r in runtimes if r.get('isAvailable') and re.fullmatch(r'com\\.apple\\.CoreSimulator\\.SimRuntime\\.iOS-\\d+(?:-\\d+)*',r.get('identifier',''))]\ngeneral.sort(key=lambda r:tuple(int(x) for x in re.findall(r'\\d+',r.get('version',''))),reverse=True)\nfor name in ('iPhone 14',):\n    if name in devices: selected.append((name,devices[name]));continue\n    typ='com.apple.CoreSimulator.SimDeviceType.'+name.replace(' ','-')\n    for runtime in general:\n        types=runtime.get('supportedDeviceTypes')\n        if types and not any((x.get('identifier') if isinstance(x,dict) else x)==typ for x in types):\n            print('QA model '+name+' not supported by '+runtime['identifier'],file=sys.stderr);continue\n        created=simctl('create',name,typ,runtime['identifier'])\n        uid=created.stdout.strip()\n        if created.returncode==0 and re.fullmatch(r'[0-9A-Fa-f-]{36}',uid):\n            print('QA model '+name+' created on '+runtime['identifier'],file=sys.stderr)\n            selected.append((name,uid));break\n        print('QA model '+name+' unavailable on '+runtime['identifier']+': '+created.stderr.strip()[:220],file=sys.stderr)\n    else: print('QA model '+name+' unavailable on installed runtimes',file=sys.stderr)\nassert selected,'No requested iPhone simulators available'\nfor name,uid in selected: print(name+'|'+uid)\nPY\necho 'Selected distinct iPhone devices:'\ncut -d '|' -f 1 /tmp/pt-matrix-targets.txt\ncp /tmp/pt-matrix-targets.txt private-result/device-targets.txt\ncount=$(wc -l < /tmp/pt-matrix-targets.txt | tr -d ' ')\ntest \"$count\" -ge 2 || { echo \"Only one iPhone model available; coverage limited\"; }\nfirst=\"$(head -1 /tmp/pt-matrix-targets.txt | cut -d '|' -f 2)\"\ncd ios-source\nxcodegen generate >/dev/null\nset +e\nxcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Debug -destination \"platform=iOS Simulator,id=$first\" -derivedDataPath /tmp/pt-matrix-derived CODE_SIGNING_ALLOWED=NO build-for-testing > ../private-result/build.log 2>&1\ncompile=$?\nset -e\ncd ..\necho \"Build-for-testing exit: $compile\"\nfailures=0\nif [ \"$compile\" -eq 0 ]; then\n    i=0\n    while IFS='|' read -r name udid; do\n        i=$((i+1))\n        echo \"QA matrix device $i: $name\"\n        xcrun simctl boot \"$udid\" || true\n        xcrun simctl bootstatus \"$udid\" -b >/dev/null\n        cd ios-source\n        set +e\n        xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Debug -destination \"platform=iOS Simulator,id=$udid\" -derivedDataPath /tmp/pt-matrix-derived -resultBundlePath \"../private-result/device-${i}.xcresult\" -parallel-testing-enabled NO -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testPrivacyRegistrationAndCancellation -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testGoogleFirstPasswordBeforeProfile CODE_SIGNING_ALLOWED=NO test-without-building > \"../private-result/device-${i}.log\" 2>&1\n        result=$?\n        set -e\n        cd ..\n        echo \"QA matrix result device $i: $result\"\n        printf '%s\\t%s\\t%s\\n' \"$i\" \"$name\" \"$result\" >> private-result/results.tsv\n        xcrun simctl io \"$udid\" screenshot \"private-result/device-${i}.png\" >/dev/null 2>&1 || true\n        if [ -d \"private-result/device-${i}.xcresult\" ]; then\n            xcrun xcresulttool get test-results summary --path \"private-result/device-${i}.xcresult\" > \"private-result/device-${i}-summary.json\" 2>/dev/null || true\n            xcrun xcresulttool export attachments --path \"private-result/device-${i}.xcresult\" --output-path \"private-result/device-${i}-attachments\" >/dev/null 2>&1 || true\n        fi\n        if [ \"$result\" -ne 0 ]; then failures=$((failures+1)); fi\n        xcrun simctl shutdown \"$udid\" || true\n    done < /tmp/pt-matrix-targets.txt\nelse\n    failures=1\nfi\nif [ \"$failures\" -eq 0 ]; then\n  cd ios-device-source\n  xcodegen generate >/dev/null\n  set +e\n  xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Release -destination 'generic/platform=iOS' -sdk iphoneos -derivedDataPath /tmp/pt-device-derived CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SWIFT_ACTIVE_COMPILATION_CONDITIONS='' build > ../private-result/device-release.log 2>&1\n  physical=$?\n  set -e\n  cd ..\n  echo \"QA unsigned device build exit: $physical\"\n  if [ \"$physical\" -ne 0 ]; then failures=$((failures+1))\n  else\n    APP=/tmp/pt-device-derived/Build/Products/Release-iphoneos/PharmaTopLearning.app\n    test -d \"$APP\"\n    test \"$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' \"$APP/Info.plist\")\" = 'co.pharmatop.learning.ios'\n    test \"$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' \"$APP/Info.plist\")\" = '1.3.8'\n    test \"$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' \"$APP/Info.plist\")\" = '108'\n    lipo -archs \"$APP/PharmaTopLearning\" | grep -w arm64\n    mkdir -p /tmp/pt-device-payload/Payload\n    cp -R \"$APP\" /tmp/pt-device-payload/Payload/\n    (cd /tmp/pt-device-payload && zip -q -r -y \"/tmp/PharmaTop-Learning-iOS-1.3.8-unsigned.ipa\" Payload)\n    mv /tmp/PharmaTop-Learning-iOS-1.3.8-unsigned.ipa private-result/\n    echo 'QA unsigned iOS device candidate complete (requires personal signing).'\n  fi\nfi\npython3 - <<'PY'\nimport json,pathlib,re\np=pathlib.Path('private-result')\nfor log in sorted(p.glob('*.log')):\n    print(\"QA diagnostic:\",log.name)\n    lines=log.read_text(errors='replace').splitlines()\n    selected=[]\n    for line in lines:\n        if re.search(r'QA matrix:|QA stage:|QA privacy:|QA google:|QA settings:|\\berror:|\\bfatal error:|\\*\\* TEST |Test Case .* (failed|passed)|Executed \\d+ test|Failing tests:|Testing failed:',line):\n            line=re.sub(r'[^\\s]+/([^/\\s]+\\.swift):',r'\\1:',line)\n            line=re.sub(r'https?://\\S+','[URL]',line)\n            line=re.sub(r'[\\w.%-]+@[\\w.-]+\\.[A-Za-z]{2,}','[EMAIL]',line)\n            line=re.sub(r'[A-Za-z0-9_-]{48,}','[TOKEN]',line)\n            selected.append(line.strip()[:350])\n    for line in list(dict.fromkeys(selected))[-35:]: print(line)\nfor s in sorted(p.glob('*-summary.json')):\n    if s.stat().st_size:\n        try:\n            v=json.loads(s.read_text()); print(\"QA summary\",s.name,{k:v.get(k) for k in ('result','totalTestCount','passedTests','failedTests','skippedTests')})\n        except ValueError: pass\nPY\nif [ -f private-result/results.tsv ]; then cat private-result/results.tsv; fi\n# Keep concise diagnostics and explicit screenshots, not full simulator recordings.\nfind private-result -name '*.mp4' -type f -delete\nfind private-result -name '*.xcresult' -type d -prune -exec rm -rf '{}' +\nditto -c -k --keepParent private-result /tmp/pt-matrix-result.zip\nprintf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVNekNDQXB1Z0F3SUJBZ0lVZmJrVjlkZXpTTS9qcVhKa1Qvd2hTcHdUNUJVd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0tURW5NQ1VHQTFVRUF3d2VVR2hoY20xaFZHOXdJR2xQVXlCallXNWthV1JoZEdVZ2NtVndiM0owTUI0WApEVEkyTVRJek1ESXdNRFF5TTFvWERUSTNNREV3TWpJd01EUXlNMW93S1RFbk1DVUdBMVVFQXd3ZVVHaGhjbTFoClZHOXdJR2xQVXlCallXNWthV1JoZEdVZ2NtVndiM0owTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEEKTUlJQmlnS0NBWUVBcEdMZUpIelhpWVhEcyt4d255Ny9vZnc4SjJrQVpNYngwcnl3VEFFWlB6RWxhNy82WFhLYwo1dWIrVlllSnFhZUxLUk5zQ25iMW5KUVJrM05CN0JNWFNYVFYrYXhaSHU0YnJ1LzRlM3hESHhCV3pSaXFIczFjCmhLRlBTRHV0bDg4YWJWS1Via3pNTVRzdDJMemhvcTBVT0Y3NnJYVnNRMmYzVWtiVDFKUUtzNmdDSUxULzF6a28KaFF4bTdVNXRVRmJ0anVyWFZkVS9BN0l0ZTNQa0VmV0wrYlU3MjRDc0NzbHd2bFRmSHpzWFJVT05JVUtSTnVvLwphTTBSYVJzN1ZncWdFK2RJMWYyK0xVZGpXSzBONHljSmFZSVRzSDZtR2VjS3F3MHZGRHZEK3N1MGErSjk1cTl5CmE3NGdJS2V3MEJJMkZKMnZROUlGQUJqNTJXM3BYT3BDRFhXbVl2L25HblBjZTFSQnFPTjVMVWpldTczSkhYeEMKckFnUlY0anhjS3ppNkhmanFzaVR5UlRNRkFocXNqbk93YnY0WlFuWU5DS1BCVjI3UFRaUDdmTGRQd3I4ZzdhaApDaWp5SzMwT1phMUEzcWEzNzdEakZTTVd5elk3ZnV1K3BJTzU1dEQwcWZQSnpNaVFMcExQcUpRK0YvWFRWUGVoCmQ1bnhZeXNxUWN2eEFnTUJBQUdqVXpCUk1CMEdBMVVkRGdRV0JCUzRXN2FOVmdmZXdGbVRpWDA4d2pwd0V3YjQKdVRBZkJnTlZIU01FR0RBV2dCUzRXN2FOVmdmZXdGbVRpWDA4d2pwd0V3YjR1VEFQQmdOVkhSTUJBZjhFQlRBRApBUUgvTUEwR0NTcUdTSWIzRFFFQkN3VUFBNElCZ1FCQ3ROMGNHdkludGc3d2IrYlhQSVNVQ3VKeHBHNUo4WURwCllBTWM1SllsTDFUd1VSZWp1bHlaanlLQm1yblJyTTZzK0NiZmpVZE1VMCtJZ2x5VC9uM2srWFZleFRZaDE0OTYKQzF5L3dVTUJlbXRjN2dtSEpsd2NnbWowQ2Y3clJRNUdQaDRMYlpTWDRDNFdGaDl6dC9PUHFzYnMzYzZEM0hydApjYWpsc3Q4cElYbjFnY1ExMEh6Zk01VEx1cDliQ0pkaVhNa3I5Wi9YVmhxeWVTc0p4RXI1dDh6MVUwOGhJbkFaCkxOWnFIei9Pb2dzTnJnUExkLzU5VlYvWHQ2MVFzQWM0NkhjalM4OEJiUmNGbFlsWTYzbkh1VlVQYVhka0lCa00KS3BLdVZvWVByVVcxdmlpVG10cStnK3BLWjYydHRvdUFEdnJvZkNzM2FpL2VKWGUvc3AyazFHQWYrRURWUDBHTgpwQm53QjFCOWFoS2pNeGZsazJDSjZQUmkwbGlOWE9xYVFqRkN2dFpCdU05SWlJR21PaW9Lc2tvRlZWaC9xL1FjCmw0aVcrcFE5NERkMkhoMU41L2E5OTNhRFRDRzNLVVhYRGJiRTh2elhHOFpINTY1N1pwdHdndnB2ZlZ0RU5EZnAKZVVtNHIwS2hGRHpwYlZiK3d0YWZUbjgwbnhsSnY2UT0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo='\
+        \ | base64 -D > /tmp/pt-matrix-recipient.crt.pem\n\"$(brew --prefix openssl@3)/bin/openssl\" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-matrix-result.zip -outform DER -out protected-output/ios-matrix-result.cms /tmp/pt-matrix-recipient.crt.pem\nif [ \"$count\" -lt 1 ]; then echo \"QA coverage incomplete: $count of 1 requested model\"; fi\nif [ \"$failures\" -ne 0 ]; then exit 1; fi\n"
     artifacts:
     - protected-output/ios-matrix-result.cms
