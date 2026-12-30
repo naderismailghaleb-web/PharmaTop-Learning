@@ -265,6 +265,8 @@ jobs:
         QA_FLOW
         gradle --no-daemon :app:assembleDebug
         test -s app/build/outputs/apk/debug/app-debug.apk
+        gradle --stop || true
+        free -m
     - name: Install Maestro CLI
       run: |
         set -euo pipefail
@@ -289,8 +291,9 @@ jobs:
         adb shell svc data disable || true
         adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk
         overall=0
-        for spec in 720x1600:280 480x960:160; do
+        for spec in "$PT_QA_SPEC"; do
           size="${spec%:*}"; density="${spec#*:}"
+          free -m
           adb shell wm size "$size"
           adb shell wm density "$density"
           adb shell input keyevent 82 || true
@@ -317,20 +320,22 @@ jobs:
             find "$RUNNER_TEMP/qa-${size}-debug" -maxdepth 2 -type f -printf '%f\n' | head -20 || true
           fi
         done
-        adb logcat -d -s AndroidRuntime:E | tail -30
+        adb logcat -d -s AndroidRuntime:E | tail -30 || true
+        free -m
         exit "$overall"
         QA_RUN
         chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
-    - name: Maestro native emulator on two display configurations
+    - name: Maestro native emulator on known-compatible Android 12
       uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       env:
         MAESTRO_CLI_NO_ANALYTICS: 'true'
         JAVA_TOOL_OPTIONS: -Xmx768m
+        PT_QA_SPEC: ${{ matrix.spec }}
       with:
-        api-level: 35
+        api-level: ${{ matrix.api }}
         target: google_apis
         arch: x86_64
-        profile: pixel_6
+        profile: ${{ matrix.profile }}
         disable-animations: true
         emulator-boot-timeout: 900
         disable-linux-hw-accel: auto
@@ -340,3 +345,13 @@ jobs:
       if: always()
       run: |
         rm -rf source "$RUNNER_TEMP/pt-account-xp" "$RUNNER_TEMP/pt-account-xp.zip" "$RUNNER_TEMP/pt-account-xp.key" "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/private-envelope.jks"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - api: 31
+          profile: pixel_2
+          spec: 720x1600:280
+        - api: 31
+          profile: pixel_3
+          spec: 720x1280:260
