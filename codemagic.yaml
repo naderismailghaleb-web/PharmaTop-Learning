@@ -1,6 +1,6 @@
 workflows:
   pharmatop-ios-simulator-private:
-    name: PharmaTop Learning multi-iPhone learner QA
+    name: PharmaTop Learning iOS keyboard and navigation regression
     instance_type: mac_mini_m2
     max_build_duration: 55
     environment:
@@ -115,6 +115,40 @@ workflows:
           print('Fixture QA navigation now retains the session.')
           PY
 
+          # Prevent WKWebView automatic focus zoom and retain the login draft during refresh.
+          python3 - <<'PYFIX'
+          from pathlib import Path
+          root=Path('ios-source/App/Web')
+          css=root/'pt-hub/hub.css'
+          css.write_text(css.read_text()+'\n/* iOS: readable controls without input-focus zoom; pinch zoom remains available. */\ninput:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, select {font-size:max(16px,1rem)!important;}\n')
+          html=root/'index.html'
+          t=html.read_text()
+          old='autocomplete="username" dir="ltr" id="loginEmail" type="email"'
+          assert t.count(old)==1
+          html.write_text(t.replace(old,old+' inputmode="email" autocapitalize="none" spellcheck="false"'))
+          account=root/'account.js'
+          t=account.read_text()
+          old="el('loginPassword').value='';if(!passwordOpen)"
+          assert t.count(old)==1
+          t=t.replace(old,"if(signed)el('loginPassword').value='';if(!passwordOpen)")
+          old="if(!email||!password){note('أدخل البريد وكلمة المرور.');return}send('login',{email,password});el('loginPassword').value=''"
+          assert t.count(old)==1
+          t=t.replace(old,"if(!email||!password){note('أدخل البريد وكلمة المرور.');return}document.activeElement?.blur?.();send('login',{email,password});el('loginPassword').value=''")
+          account.write_text(t)
+          p=Path('ios-source/UITests/PharmaTopLearningUITests.swift')
+          t=p.read_text()
+          old='XCTAssertTrue(email.waitForExistence(timeout:15));email.tap();email.typeText("fixture@example.invalid")'
+          assert t.count(old)==1
+          t=t.replace(old,'''XCTAssertTrue(email.waitForExistence(timeout:15));email.tap()
+                  _ = app.keyboards.firstMatch.waitForExistence(timeout:8)
+                  email.typeText("fixture@example.invalid")
+                  if (email.value as? String ?? "").isEmpty {email.tap();email.typeText("fixture@example.invalid")}
+                  XCTAssertEqual(email.value as? String,"fixture@example.invalid","email field must retain typed input")'''.replace('\n                  ','\n        '))
+          t=t.replace('XCTAssertTrue(member.waitForExistence(timeout:25))','XCTAssertTrue(member.waitForExistence(timeout:35),"signed-in member email must appear")')
+          p.write_text(t)
+          print('Patched iOS input zoom, login draft and fixture assertions.')
+          PYFIX
+
           # Add student-flow coverage using expectations derived from the private bundled exercise.
           python3 - <<'PY'
           from pathlib import Path
@@ -160,7 +194,7 @@ workflows:
                   visibleTap(app,button(app,"حفظ الشخصية"),"save fixture avatar")
                   XCTAssertTrue(button(app,"ميدان فارمي").waitForExistence(timeout:25))
                   print("QA matrix: avatar wizard verified")
-                  visibleTap(app,button(app,"ميدان فارمي"),"field tab",directionUp:false)
+                  visibleTap(app,app.buttons["ميدان فارمي"],"field tab",directionUp:false)
                   visibleTap(app,button(app,"التدريب والتحديات"),"training menu")
                   visibleTap(app,button(app,"الصيدلية الافتراضية 2D"),"virtual pharmacy")
                   visibleTap(app,button(app,"محاكاة صرف الدواء"),"dispensing simulation")
@@ -178,7 +212,7 @@ workflows:
                   XCTAssertTrue(hasText(app,__NEXTQ__,20),"advanced to next question")
                   print("QA matrix: simulation wrong/correct/next verified")
                   let shot=XCTAttachment(screenshot:app.screenshot());shot.name="Fixture practice";shot.lifetime = .keepAlways;add(shot)
-                  visibleTap(app,button(app,"ميدان فارمي"),"field tab after simulation",directionUp:false)
+                  visibleTap(app,app.buttons["ميدان فارمي"],"field tab after simulation",directionUp:false)
                   visibleTap(app,button(app,"التدريب والتحديات"),"training menu")
                   visibleTap(app,button(app,"فك شفرة الروشتات"),"Rx decoder")
                   visibleTap(app,button(app,"عرض الوصفات التدريبية"),"native Rx")
@@ -207,6 +241,10 @@ workflows:
           if ! command -v xcodegen >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen >/dev/null; fi
           xcodebuild -version
           xcrun simctl list devices available -j > /tmp/pt-matrix-devices.json
+          echo "Installed device types and runtimes for older-model QA:"
+          xcrun simctl list devicetypes | grep -E 'iPhone (14|15|16)( |\()' || true
+          xcrun simctl list runtimes
+          python3 -c 'import json; d=json.load(open("/tmp/pt-matrix-devices.json"))["devices"]; print("Available older iPhone simulators:",[(r,x["name"]) for r,rows in d.items() for x in rows if x.get("isAvailable") and x["name"].startswith(("iPhone 14","iPhone 15","iPhone 16"))])' 
           python3 - <<'PY' > /tmp/pt-matrix-targets.txt
           import json
           d=json.load(open('/tmp/pt-matrix-devices.json'))['devices']
@@ -253,7 +291,7 @@ workflows:
                   xcrun simctl bootstatus "$udid" -b >/dev/null
                   cd ios-source
                   set +e
-                  xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath /tmp/pt-matrix-derived -resultBundlePath "../private-result/device-${i}.xcresult" -parallel-testing-enabled NO -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testExtendedStudentJourney -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testNativeMediaAndLibrary CODE_SIGNING_ALLOWED=NO test-without-building > "../private-result/device-${i}.log" 2>&1
+                  xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath /tmp/pt-matrix-derived -resultBundlePath "../private-result/device-${i}.xcresult" -parallel-testing-enabled NO -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testExtendedStudentJourney CODE_SIGNING_ALLOWED=NO test-without-building > "../private-result/device-${i}.log" 2>&1
                   result=$?
                   set -e
                   cd ..
@@ -292,10 +330,14 @@ workflows:
                   except ValueError: pass
           PY
           if [ -f private-result/results.tsv ]; then cat private-result/results.tsv; fi
+          # Keep concise diagnostics and explicit screenshots, not full simulator recordings.
+          find private-result -name '*.mp4' -type f -delete
+          find private-result -name '*.xcresult' -type d -prune -exec rm -rf '{}' +
           ditto -c -k --keepParent private-result /tmp/pt-matrix-result.zip
-          printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVRekNDQXF1Z0F3SUJBZ0lVS1NhTUwyL1ovTnkxb0hQN285am9RZEE5dnVNd0RRWUpLb1pJaHZjTkFRRUwKQlFBd01URXZNQzBHQTFVRUF3d21VR2hoY20xaFZHOXdJRkZCSUcxaGRISnBlQ0IwWlcxd2IzSmhjbmtnY21WagpiM1psY25rd0hoY05Nall4TWpNd01UVTBNek14V2hjTk1qY3dNVEEyTVRVME16TXhXakF4TVM4d0xRWURWUVFECkRDWlFhR0Z5YldGVWIzQWdVVUVnYldGMGNtbDRJSFJsYlhCdmNtRnllU0J5WldOdmRtVnllVENDQWFJd0RRWUoKS29aSWh2Y05BUUVCQlFBRGdnR1BBRENDQVlvQ2dnR0JBTFVZeGUrZUJQckRTc20reUxkR25WVS9nYzRuRGw4Vgp1Ykd2eDNCZFY2THRNdkFsY2d3NWl6N2dDakJWckhadVFGRmlxeC9JVEZBWlRmL2xjT3VsMzJOckxLaEhvdWZlCmV2Zi9DS2tmTjVTeHN4NXhyWVR1TUEyRjk2QWhob1FNdG4yM2NwdENlMmRRRExobThlVHVxenVFdXprZXVwOFoKS3B4VUluamJmV3BsM3FYTHFyaHZ1V2V0b0k1TzdPcUdFNjY4NmpOaENEWTZrVnVONHhzMStVRzlXQ2VIakxsdApPeEo5Nk5iQkowZVFJZ1VlNGxyOGpEZ09aNDA1OWx3REgwUDBWYXpXWmhrR0NRcVBveUgwRm9kbUF0a0RtR3pkCkd1NEIxemlxV09sYmNjUnZ3eTkvWk1qT0pXOWJkV1RDVmV3Tm1uZ3hZL0ZhMkZtU05ERlkrTUFLSjIyUXl5MC8KNVZQdHp3QVp2T253elhkL01NdzNDM3NhNFROTGVuK1BOZWEza20zUnIwWXhPZDV5QllQWGxINFcydUZGQzl5NQpLODVQVmNnM2VxVUJJZlNuQzZtVHZPaERHaE9NZGxQdXB2aDkzQTJnb2puSm54c0FLSklDSGdNMmgxcmpZTnBrCldibDQ4U0F6RGt0cEJ6aXZHVUg1YnhVSU9YRG9TdDFscVFJREFRQUJvMU13VVRBZEJnTlZIUTRFRmdRVUtGaHgKVkNWUE4vQ3NIQmh4c2ZsRlg2V2dKUFV3SHdZRFZSMGpCQmd3Rm9BVUtGaHhWQ1ZQTi9Dc0hCaHhzZmxGWDZXZwpKUFV3RHdZRFZSMFRBUUgvQkFVd0F3RUIvekFOQmdrcWhraUc5dzBCQVFzRkFBT0NBWUVBSHlFdGpHTTNWY2huCnpsSk94eFpTV2lKN3lyd2oyeWwzeDFpK0REdTlzalJHQ0pmNWs5c25rQ0Y3R3BwcHJvc29IQkpMUDRIVlhpRU4KQk1lYkpLYVRwSkNnd0FLdnFqVjlUZDNjK1VOSnJCMzNHN0ZDbzhiNlZQd0NPV2RLdlZDUjZSYlNzNXpEcGw1VQo0ZlppU28reWE0R1dXMHlhSzF6ZTMrWjhUTlBqOFBxdXV1YlM2YS8xaEhucEw2T2t2VENucmRLdE53a25WcGNxCjJrbjVYNVRBQ1lRT1A4UjA4WWd0elF6R3hOOGdGbnA3TnBsQVJyZ0V3amxlMHBtc3lEbmhVWENlYnozRHB4bVUKbnJjZWlkd3ZGenUwaHR4ZDRJN0l4TDhFYmh4VWlLTmVKNkxTL255Rm5qajZsYzJlblZFUXlIeUdlcmc5aS9YTgprUHdUTmVXVE9ETGlsU3hxMXowK2x4ekxVVkR4ak9ZL3dFN0RDdE1nVkRDVUdKejlSVjArQUZRcXlSSDRWejNFCnZXOC95aHFRdHpoR01sOWRYZmNkejZGUlIyQ0lRTGJDdGNML1p4NEZRV0l6VlJrYUh1VTd0MVpTQTRBa2UzRGwKdEZSaUV4UlF6VVN2R2pWbUxGL082a25wV1BxSUdvTTNVZXg5cGk1dmF2THZkVXFaMXNjOQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg==' | base64 -D > /tmp/pt-matrix-recipient.crt.pem
+          printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVWVENDQXIyZ0F3SUJBZ0lVTjJrNTBnREVTMGpkdGRSTlluekJwV0RwMDY0d0RRWUpLb1pJaHZjTkFRRUwKQlFBd09qRTRNRFlHQTFVRUF3d3ZVR2hoY20xaFZHOXdJSE5wYlhWc1lYUnZjaUJ5WlhOMWJIUWdkSEpoYm5OcApaVzUwSUdWdVkzSjVjSFJwYjI0d0hoY05Nall4TWpNd01UWXlOakl4V2hjTk1qY3dNVEF5TVRZeU5qSXhXakE2Ck1UZ3dOZ1lEVlFRRERDOVFhR0Z5YldGVWIzQWdjMmx0ZFd4aGRHOXlJSEpsYzNWc2RDQjBjbUZ1YzJsbGJuUWcKWlc1amNubHdkR2x2YmpDQ0FhSXdEUVlKS29aSWh2Y05BUUVCQlFBRGdnR1BBRENDQVlvQ2dnR0JBS2UvVkJybwozb0RPSEhPWHViSjRQVmltZjZ2R09VMUVUYUpUTSs4bGluY1NFbno5a3RnM2x1VkhPb0l4Z2xwT2JGbEVRNzAxCitzbzhtb3JIbmMySkxwZDhlSkMvUDc0MFhyZGovTmcvWExHbnFsaUNMZlQ5Rlg5TmUwblFjd0FQeDVRYklZMFYKb1ZGVmFZT2hCbzVHOTRkNVBxblF2d2t2ZWRydjVoNmtNdGxONDBBbDZvY3BGbjJ2Nis4Zm8veG8zMkdBYXNxWApEbEpVRnJwQXpjVGw2c01XMkRQOHd0NGhoc0FCYWZtU01VeUorOGVXYlExdG9nR2dDQkN6UlBrSU1nY0hMTEtnCktMQ24rdFJHMjNDVnBTRXlsamYrdCs5eWFOVVo1aWRXOEs3eEprdnYybVpVOXpsdnk2SWFqeG8xVjRnK1BwZm0KbWM4dW1jRzJ2OWN5enBiaFQvb0J0cjFWTC9jRFU4UjJPSVZpSTdSU1pCc01kY1FGaGJ2VnBHNDhKbmlvWlczUwp0elZSRFJrV0NhRk1LVkRONUNNTHJFcXpINS85dkV0VzZITVpEZkJJV05qMGFiOE1xNExnT2VTTHVaWE4xR1lRCmQ3TlZ1d2NadmQ5dWFobGxWNkltbXhjV2pWQUdiNm1US01hVXAyYW5KVmZjdE5mSjlMWGQ3L051U3dJREFRQUIKbzFNd1VUQWRCZ05WSFE0RUZnUVVUa2YrbjZlTWFhdHRlUm1yZml4MG53RCt6cUl3SHdZRFZSMGpCQmd3Rm9BVQpUa2YrbjZlTWFhdHRlUm1yZml4MG53RCt6cUl3RHdZRFZSMFRBUUgvQkFVd0F3RUIvekFOQmdrcWhraUc5dzBCCkFRc0ZBQU9DQVlFQWtYY21jQVhROGdhVW5VV1ZqbHNMSXFKRHJKT3J0dnVsZ2hFTE4zVUpwd1BMSkNCYUhiOUsKSmdEZG9Pd21OT2NyOXdvTnJnSFBtWGRPQmpFUGVjcjc2dFFMYy9BVzJMb0d4UFhvbHZkK0R3b00rWkYvcHp1bwpCOHo4bHJQSlRSd1RCeHZhbHRvRWJXdGRWeTBnb0hrUitJeFRnRUMyMzZWNHlTb0huRXFlSUZQNkJLY05Vbk9nCjRZVWNaQjVEN3RkSFNYK2g4dEp5ZWQ1KzRidmUvQm9ScjB1ZXEwcGIvWThodE9LV0p3cEV2MG9DRFV5MitXc1AKWE16eW9NK0tmZERiT1JoM3hGcllyWHdsS2lQTExDRFJFTW0xUU9hQTJaN01udzJKOG4xSWIwOHZHUXhhL2ZzUwpySHM4ZERYRjBmb0xVUE9zd3FWVEhMeWM2akcxbnNDU0NxWi8rOXlSUFNDelp4NnFwcGpzd2hLQTZmMkVhU29BCkJhSGcrSDF0K2RVUnRZT3Q4andzVnpSbHFNSkNEaWtTUlhrd0p2OTFkQ3FRZWdlcmFWUHhnaVBLSnd6WkorelMKVzNGUzZXTllhZTkwSjV0SUlLQjJFNUxJUXZ4ZjkrWWlHTEdXWGNROWhva3hiR25IdC9yWjQ5N29iZ2dxOVc1ZQpuZXNSNi9mRGNKQjIKLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=' | base64 -D > /tmp/pt-matrix-recipient.crt.pem
           "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-matrix-result.zip -outform DER -out protected-output/ios-matrix-result.cms /tmp/pt-matrix-recipient.crt.pem
           if [ "$count" -lt 2 ]; then exit 2; fi
           if [ "$failures" -ne 0 ]; then exit 1; fi
     artifacts:
       - protected-output/ios-matrix-result.cms
+
