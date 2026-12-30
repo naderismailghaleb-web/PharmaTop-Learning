@@ -288,15 +288,37 @@ jobs:
         adb shell svc wifi disable || true
         adb shell svc data disable || true
         adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk
+        overall=0
         for spec in 720x1600:280 480x960:160; do
           size="${spec%:*}"; density="${spec#*:}"
           adb shell wm size "$size"
           adb shell wm density "$density"
           adb shell input keyevent 82 || true
           echo "Test configuration $spec"
-          maestro test --format junit --output "$RUNNER_TEMP/qa-${size}.xml" source/PharmaTop-Learning/tests/maestro/03-google-account.yaml
+          set +e
+          maestro test --format junit --output "$RUNNER_TEMP/qa-${size}.xml" --debug-output "$RUNNER_TEMP/qa-${size}-debug" source/PharmaTop-Learning/tests/maestro/03-google-account.yaml
+          code=$?
+          set -e
+          echo "Maestro exit for $size: $code"
+          if [ "$code" -ne 0 ]; then
+            overall=1
+            python3 - "$RUNNER_TEMP/qa-${size}.xml" <<'PY_DIAG'
+        from pathlib import Path
+        import sys,xml.etree.ElementTree as ET
+        p=Path(sys.argv[1])
+        if p.exists():
+         root=ET.parse(p).getroot()
+         for t in root.iter('testcase'):
+          print('Test:',t.attrib.get('name',''), 'duration:',t.attrib.get('time',''))
+          for f in list(t.findall('failure'))+list(t.findall('error')):
+           print('Failure:',(f.attrib.get('message','')+'\n'+(f.text or ''))[:4000])
+        else:print('JUnit result was not created')
+        PY_DIAG
+            find "$RUNNER_TEMP/qa-${size}-debug" -maxdepth 2 -type f -printf '%f\n' | head -20 || true
+          fi
         done
         adb logcat -d -s AndroidRuntime:E | tail -30
+        exit "$overall"
         QA_RUN
         chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
     - name: Maestro native emulator on two display configurations
