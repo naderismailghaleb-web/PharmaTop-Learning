@@ -96,6 +96,15 @@ jobs:
         unzip -q "$RUNNER_TEMP/pt-account-xp.zip" -d "$RUNNER_TEMP/pt-account-xp"
         S=source/PharmaTop-Learning
         python3 "$RUNNER_TEMP/pt-account-xp/apply_android_account_candidate.py" "$S"
+        # Account status rendering tolerates tiny DOM test doubles without a CSS class list, unlike real WebViews.
+        python3 - "$S/app/src/main/assets/account.js" <<'PY_CLASSLIST'
+        from pathlib import Path
+        import sys
+        p=Path(sys.argv[1]);s=p.read_text()
+        old="el('memberAuth').classList.toggle('pt-first-google-password',firstGoogleRequired)"
+        assert s.count(old)==1
+        p.write_text(s.replace(old,"el('memberAuth').classList?.toggle('pt-first-google-password',firstGoogleRequired)"))
+        PY_CLASSLIST
         test "$(sha256sum "$S/app/src/main/assets/offline.js" | cut -d ' ' -f 1)" = 'ac46a5f6d11599482b079ba6f7fcd0f176f6a5b9ddc8ee37dc1b64f0bbd2913e'
         python3 "$RUNNER_TEMP/pt-account-xp/apply_xp_client_candidate.py" "$S/app/src/main/assets"
         cp "$RUNNER_TEMP/pt-account-xp/check-google.cjs" "$S/tests/qa-google-password-first.cjs"
