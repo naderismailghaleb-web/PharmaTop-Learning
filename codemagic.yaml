@@ -186,8 +186,12 @@ workflows:
         python3 - ios-source/App/Web/account.js <<'PY_GUARD'
         from pathlib import Path
         import sys
-        p=Path(sys.argv[1]);s=p.read_text();old="el('memberAuth').classList.toggle('pt-first-google-password',firstGoogleRequired)";assert s.count(old)==1
-        p.write_text(s.replace(old,"el('memberAuth').classList?.toggle('pt-first-google-password',firstGoogleRequired)"))
+        p=Path(sys.argv[1]);s=p.read_text()
+        old="el('memberAuth').classList.toggle('pt-first-google-password',firstGoogleRequired)"
+        new="el('memberAuth').classList?.toggle('pt-first-google-password',firstGoogleRequired)"
+        assert s.count(old)+s.count(new)==1,"expected one Google first password guard"
+        if old in s:p.write_text(s.replace(old,new))
+        print('Google first password guard verified.')
         PY_GUARD
         python3 /tmp/pt-integrated-overlay/compact-google-step.py ios-source/App/Web
         python3 /tmp/pt-integrated-overlay/apply-hearts-visibility.py ios-source/App/Web
