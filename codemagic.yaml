@@ -1,6 +1,6 @@
 workflows:
   pharmatop-ios-simulator-private:
-    name: PharmaTop Learning unsigned iPhone release QA
+    name: PharmaTop Learning private IPA for personal testing
     instance_type: mac_mini_m2
     max_build_duration: 40
     environment:
@@ -119,7 +119,7 @@ workflows:
           set -euo pipefail
           umask 077
           mkdir -p private-result protected-output
-          trap 'rm -rf ios-source private-result /tmp/pt-ios-decrypt-venv /tmp/pt-ios-device-derived /tmp/pt-ios-device-output.zip' EXIT
+          trap 'rm -rf ios-source private-result private-result-package /tmp/pt-ios-decrypt-venv /tmp/pt-ios-device-derived /tmp/pt-ios-device-output.zip' EXIT
           if ! command -v xcodegen >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen >/dev/null; fi
           xcodebuild -version
           cd ios-source
@@ -140,7 +140,12 @@ workflows:
               /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$appdir/Info.plist"
               echo "Unsigned physical iPhone Release compiled successfully; signing required."
               echo "No credentials or app installation."
-              ditto -c -k --keepParent "$appdir" private-result/PharmaTopLearning-iPhone-Unsigned.zip
+              mkdir -p private-result-package/Payload
+              ditto "$appdir" private-result-package/Payload/PharmaTopLearning.app
+              (cd private-result-package && ditto -c -k --keepParent Payload ../private-result/PharmaTopLearning-iPhone-Unsigned.ipa)
+              unzip -tq private-result/PharmaTopLearning-iPhone-Unsigned.ipa
+              shasum -a 256 private-result/PharmaTopLearning-iPhone-Unsigned.ipa
+              echo "Unsigned IPA Payload layout verified."
           else
               python3 - <<'PY'
           import pathlib,re
@@ -153,7 +158,8 @@ workflows:
           PY
           fi
           ditto -c -k --keepParent private-result /tmp/pt-ios-device-output.zip
-          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-ios-device-output.zip -outform DER -out protected-output/ios-device-result.cms build-support/ios-v137-result-recipient.crt
+          printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVVekNDQXJ1Z0F3SUJBZ0lVZkszclRxOU9QL1pzLytGUFlVcWVRMjlQU1Nvd0RRWUpLb1pJaHZjTkFRRUwKQlFBd09URTNNRFVHQTFVRUF3d3VVR2hoY20xaFZHOXdJR2xQVXlCMFpXMXdiM0poY25rZ1luVnBiR1FnYjNWMApjSFYwSUhKbFkybHdhV1Z1ZERBZUZ3MHlOakV5TXpBeE5URTNOVGRhRncweU56QXhNRFl4TlRFM05UZGFNRGt4Ck56QTFCZ05WQkFNTUxsQm9ZWEp0WVZSdmNDQnBUMU1nZEdWdGNHOXlZWEo1SUdKMWFXeGtJRzkxZEhCMWRDQnkKWldOcGNHbGxiblF3Z2dHaU1BMEdDU3FHU0liM0RRRUJBUVVBQTRJQmp3QXdnZ0dLQW9JQmdRQ29VMkt1Unl6QwpJelhMMU1HMmx1RERaaXppOGNhRFVQdVhETzJISitQNmp2bGVCQzViNGdSWWpmbTlyZHZvOEZ4SENJMTZKVW1ZClJiREpoVlA4UVJMdjF3SjFtbWZybVdyWWdCc1hWcVJ5YSt5NXlYYmpiK2EwdCtPUGdUR3JvcXViMFFVNDc5MmsKWUdXVWluOGV5QTkzaU52eERveTl3RmFpeGc1VkJRVVo3TlJqMk92ZWpZM2h3UTFhSkR0cHZpQ0J6UXllT1YvUQpobVZaTE1JT2dMSWVPK0prTDVLTHlxaW5la3prMWF0MlphUHRPb05zNjRld2xkc0hCNm5xTFFoSHA3OFlqUndoCnFTdE5kNk9YMVc0eXJlWE5sSkU0VHBPdDU0UXAxdGR5ZWp4K1N0d2VMcW1DaTIvdWVMdjl2T0xqSFVtOEVuYzUKV1BzWEpkQ2xQL3ZCcEpTeVZJRGVBcU9aY3ZyNnJ6VnRYeXliODNOTWhkYlI3RkxuU05rK3JhVUkvVU1GTUFWNQpQVEIrZEExSzlKVm5KNW1FemlBMWFOUE1JZFNnemdzUUpHZUtmUHFYVjF4VDdzWmhhdkZLYlh1ZmpJWTM2UVBRCkZFeVdra01sQ3kyUHVITlpURmlMZ2xMcVpnS0h6Y2U0aDB6NnV5aWtMVmk2dERzd1dtL3NSdUVDQXdFQUFhTlQKTUZFd0hRWURWUjBPQkJZRUZHQlRoZmdzYTJNRlZmeW9Qc01OQXVSYVRlK3JNQjhHQTFVZEl3UVlNQmFBRkdCVApoZmdzYTJNRlZmeW9Qc01OQXVSYVRlK3JNQThHQTFVZEV3RUIvd1FGTUFNQkFmOHdEUVlKS29aSWh2Y05BUUVMCkJRQURnZ0dCQUlIRVluU0xpZmdXTGhHZnBva0taTkFZU2dncndxZUF5NEtoOFNveXJMV1ZTOHZHZ2x6b3VGOSsKb1FlQzRwVCtPV2FhRkRNQ2VYR01nSWtwditnL05HcTZJMWcwUEZxQjkzQTFxWXBmbVFjL2dEK1lnRkora25jTApYK1BERDdUS2FKK0o5OXR0ZHZ2bE1TUkVuQWxCTzkydTBTVkRSbVkxczByUG5Ga1dOeDNDZFplTmxVYnR2V1FXCnBUelltZTUyTU9COCs2YkxHVlQwU2dzemVSSnpCc3RiMDNrS1h4Y2pYKzU4ZXJUZ1NHNllhaTY0eTJIbjNkWmYKWGpaT0VxV0hNZ00rUDdjbkdUWklEeS9pS3JFOWpXM0REdDhmNzI4bnNTUVcva05xR3lrdThUako4UFVpbEtSUAozSlFpbVZLTjdkK0lCZXI0R2xOOWVEK0IrNC80dGFLa1J0R2lIMDhScDBrR2ROclQ5V0dYZU1vcjV2eUk2cUhRCnlkL1ZvNHV5dzZQaE4wZ0ZtZlkxWVhjQXhJMlVPcWx0Q1ZmalUrSGwyeGFqektKblpaZ0trdWtzUGs1NjM4aTYKUkZQK2VvS3h4blZjck9RQWd4WVI5SHJpR3ZwZVdxYXR0U0dKb2JObWpTYzBWWkU3WEI3TnpQeUtiYmJ1ZGNYeAo2bGFsb3VoTWV3PT0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=' | base64 -D > /tmp/pt-ios-ipa-recipient.crt.pem
+          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-ios-device-output.zip -outform DER -out protected-output/ios-device-result.cms /tmp/pt-ios-ipa-recipient.crt.pem
           exit "$status"
     artifacts:
       - protected-output/ios-device-result.cms
