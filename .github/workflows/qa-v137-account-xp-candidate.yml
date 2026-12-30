@@ -1,0 +1,135 @@
+name: PharmaTop Android account and XP candidate (isolated compile)
+'on':
+  workflow_dispatch: {}
+  push:
+    branches:
+    - integration/android-v137-account-privacy-qa
+    paths:
+    - .github/workflows/qa-v137-account-xp-candidate.yml
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+    - name: Set up Java
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Prepare encrypted private build input
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      run: |
+        set -euo pipefail
+        umask 077
+        KEYSTORE="$RUNNER_TEMP/private-envelope.jks"
+        trap 'rm -f "$KEYSTORE"' EXIT
+        printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+        javac -d "$RUNNER_TEMP" build-support/PrivateBuildEnvelope.java
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/v133_personal_wrapped_key.bin "$RUNNER_TEMP/pt-envelope.key"
+        cat build-support/v133_personal_envelope.part* > "$RUNNER_TEMP/pt-envelope.bin"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/pt-envelope.bin" "$RUNNER_TEMP/v127_otc500_personal_test.zip"
+        base64 -d build-support/v134_rx_qa_patch.enc.b64 > "$RUNNER_TEMP/v134-patch.enc"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v134-patch.enc" "$RUNNER_TEMP/v134-patch.zip"
+        base64 -d build-support/v135_avatar_media_patch.enc.b64 > "$RUNNER_TEMP/v135-patch.enc"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v135-patch.enc" "$RUNNER_TEMP/v135-patch.zip"
+        base64 -d build-support/v136_final_patch.enc.b64 > "$RUNNER_TEMP/v136-patch.enc"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v136-patch.enc" "$RUNNER_TEMP/v136-patch.zip"
+        base64 -d build-support/v138_webview91_compat.enc.b64 > "$RUNNER_TEMP/v138-patch.enc"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v138-patch.enc" "$RUNNER_TEMP/v138-patch.zip"
+        base64 -d build-support/v140_keyboard_patch.enc.b64 > "$RUNNER_TEMP/v140-patch.enc"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v140-patch.enc" "$RUNNER_TEMP/v140-patch.zip"
+        base64 -d build-support/v141_security_patch.enc.b64 > "$RUNNER_TEMP/v141-patch.enc"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v141-patch.enc" "$RUNNER_TEMP/v141-patch.zip"
+        base64 -d build-support/v142_scanner_patch.enc.b64 > "$RUNNER_TEMP/v142-patch.enc"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/v142-patch.enc" "$RUNNER_TEMP/v142-patch.zip"
+
+        test "$(sha256sum build-support/android-account-xp-v1/overlay.enc | cut -d ' ' -f 1)" = '57d9bd5974d27c2c012dfdc08fdcdbf552b9e3376d1056618ed34ba45a4615aa'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-account-xp-v1/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-account-xp.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-account-xp.key" build-support/android-account-xp-v1/overlay.enc "$RUNNER_TEMP/pt-account-xp.zip"
+        rm -f "$RUNNER_TEMP/pt-account-xp.key"
+        test "$(sha256sum "$RUNNER_TEMP/pt-account-xp.zip" | cut -d ' ' -f 1)" = '8c9732bc1d7e7b36c555c5e7b86c0b6319b870eaa758a4ec977c2094f30420a8'
+    - name: Extract Android project
+      run: |
+        unzip -q PharmaTop_Learning_Source.zip -d source
+        test -f source/PharmaTop-Learning/settings.gradle
+        test "$(git hash-object PharmaTop_Learning_Source.zip)" = '5b21d93b30d839b357482621de75f6a808b6f8dd'
+        python3 student-patches/v112_arena_sync.py source/PharmaTop-Learning
+        cp student-patches/LiveContentActivity.java source/PharmaTop-Learning/app/src/main/java/co/pharmatop/learning/
+        python3 student-patches/v113_live_content.py source/PharmaTop-Learning
+        python3 build-support/v114_media_player.py source/PharmaTop-Learning
+        patch -d source/PharmaTop-Learning -p1 < build-support/v115_reels.patch
+        patch -d source/PharmaTop-Learning -p1 < build-support/v116_avatar.patch
+        patch -d source/PharmaTop-Learning -p1 < build-support/v117_account_plan.patch
+        patch -d source/PharmaTop-Learning -p1 < build-support/v118_hub_ui.patch
+        unzip -q build-support/v118_hub_assets.zip -d source/PharmaTop-Learning
+        python3 build-support/v118_hub_test.py source/PharmaTop-Learning
+        patch -d source/PharmaTop-Learning -p1 < build-support/v125_ui_motion.patch
+        cat build-support/v124_launcher.part* > "$RUNNER_TEMP/v124_launcher.zip"
+        unzip -qo "$RUNNER_TEMP/v124_launcher.zip" -d source/PharmaTop-Learning
+        cat build-support/v125_sound.part* > "$RUNNER_TEMP/v125_sound.zip"
+        unzip -qo "$RUNNER_TEMP/v125_sound.zip" -d source/PharmaTop-Learning
+        patch -d source/PharmaTop-Learning -p1 < build-support/v126_brand_gradient_increment.patch
+        python3 build-support/v120_hub_test.py source/PharmaTop-Learning
+        unzip -qo "$RUNNER_TEMP/v127_otc500_personal_test.zip" -d source/PharmaTop-Learning
+        unzip -qo "$RUNNER_TEMP/v134-patch.zip" -d source/PharmaTop-Learning
+        unzip -qo "$RUNNER_TEMP/v135-patch.zip" -d source/PharmaTop-Learning
+        unzip -qo "$RUNNER_TEMP/v136-patch.zip" -d source/PharmaTop-Learning
+        unzip -qo "$RUNNER_TEMP/v138-patch.zip" -d source/PharmaTop-Learning
+        unzip -qo "$RUNNER_TEMP/v140-patch.zip" -d source/PharmaTop-Learning
+        unzip -qo "$RUNNER_TEMP/v141-patch.zip" -d source/PharmaTop-Learning
+        unzip -qo "$RUNNER_TEMP/v142-patch.zip" -d source/PharmaTop-Learning
+    - name: Apply protected account and XP candidate to exact source
+      run: |
+        set -euo pipefail
+        umask 077
+        mkdir -p "$RUNNER_TEMP/pt-account-xp"
+        unzip -q "$RUNNER_TEMP/pt-account-xp.zip" -d "$RUNNER_TEMP/pt-account-xp"
+        S=source/PharmaTop-Learning
+        python3 "$RUNNER_TEMP/pt-account-xp/apply_android_account_candidate.py" "$S"
+        test "$(sha256sum "$S/app/src/main/assets/offline.js" | cut -d ' ' -f 1)" = 'ac46a5f6d11599482b079ba6f7fcd0f176f6a5b9ddc8ee37dc1b64f0bbd2913e'
+        python3 "$RUNNER_TEMP/pt-account-xp/apply_xp_client_candidate.py" "$S/app/src/main/assets"
+        cp "$RUNNER_TEMP/pt-account-xp/check-google.cjs" "$S/tests/qa-google-password-first.cjs"
+        cp "$RUNNER_TEMP/pt-account-xp/check-xp.cjs" "$S/tests/qa-xp-50-25.cjs"
+        rm -f "$RUNNER_TEMP/pt-account-xp.zip"
+        rm -rf "$RUNNER_TEMP/pt-account-xp"
+    - name: Check new account and XP rules plus unrelated regression
+      working-directory: source/PharmaTop-Learning
+      run: |
+        set -euo pipefail
+        node --check app/src/main/assets/account.js
+        node --check app/src/main/assets/offline.js
+        node --check app/src/main/assets/app.js
+        node tests/qa-google-password-first.cjs
+        node tests/qa-xp-50-25.cjs
+        node tests/v086-avatar-studio.test.cjs
+        node tests/v087-arena.test.cjs
+        node tests/v131-firebase-notifications.test.cjs
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@v4
+      with:
+        packages: platform-tools platforms;android-36 build-tools;35.0.0
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v5
+      with:
+        gradle-version: '8.13'
+    - name: Compile Android debug candidate without release signing or installation
+      working-directory: source/PharmaTop-Learning
+      run: |
+        set -euo pipefail
+        gradle --no-daemon :app:assembleDebug
+        test -s app/build/outputs/apk/debug/app-debug.apk
+        echo 'Android debug compile succeeded, no app uploaded or installed.'
+    - name: Clean private intermediate files
+      if: always()
+      run: |
+        rm -rf source "$RUNNER_TEMP/pt-account-xp" "$RUNNER_TEMP/pt-account-xp.zip" "$RUNNER_TEMP/pt-account-xp.key" "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/private-envelope.jks"
