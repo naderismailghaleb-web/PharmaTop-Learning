@@ -1,4 +1,4 @@
-name: PharmaTop v1.3.7 account source recovery (encrypted)
+name: PharmaTop v1.3.7 QA fixture recovery (encrypted)
 'on':
   workflow_dispatch: {}
   push:
@@ -93,20 +93,10 @@ jobs:
         import os, shutil, json, hashlib, zipfile
         root=Path('source/PharmaTop-Learning').resolve()
         out=Path(os.environ['RUNNER_TEMP'])/'pt-account-src'
-        files=set()
-        for folder in ('app/src/main/java','app/src/main/kotlin'):
-         p=root/folder
-         if p.is_dir():
-          files.update(x for x in p.rglob('*') if x.is_file() and x.suffix in ('.java','.kt'))
-        for item in ['app/build.gradle','app/build.gradle.kts','app/src/main/AndroidManifest.xml','app/src/main/assets/index.html','app/src/main/assets/account.js','app/src/main/assets/settings.js','app/src/main/assets/app.js','app/src/main/assets/avatar.js','app/src/main/assets/offline-sync.js','app/src/main/assets/arena.js','app/src/main/assets/notifications.js','app/src/main/assets/pt-hub/hub.js','app/src/main/assets/pt-hub/hub.css','app/src/main/res/values/strings.xml','settings.gradle','settings.gradle.kts','build.gradle','build.gradle.kts']:
-         p=root/item
-         if p.is_file():files.add(p)
-        for folder in ('app/src/test','tests'):
-         p=root/folder
-         if p.is_dir():
-          for x in p.rglob('*'):
-           if x.is_file() and x.suffix in ('.java','.kt','.cjs','.js','.py') and any(y in x.name.lower() for y in ('account','profile','avatar','permission','firebase','security','notification','settings')):
-            files.add(x)
+        folder=root/'tests/maestro'
+        assert folder.is_dir()
+        files={x for x in folder.rglob('*') if x.is_file() and x.suffix in ('.py','.yaml','.yml','.sh','.cjs','.js','.txt','.md')}
+        assert len(files)<100
         manifest=[]
         for p in sorted(files):
          assert p.resolve().is_relative_to(root) and not p.is_symlink()
@@ -114,21 +104,21 @@ jobs:
          assert not any(x in rel.name.lower() for x in ('.jks','.keystore','.p12','.pem','.env','credential','password','google-services'))
          dest=out/rel;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,dest)
          manifest.append({'path':str(rel),'sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'bytes':p.stat().st_size})
-        required={'app/src/main/assets/account.js','app/src/main/assets/index.html','app/src/main/AndroidManifest.xml'}
+        required={'tests/maestro/fixture.py','tests/maestro/run.sh'}
         assert required.issubset({x['path'] for x in manifest})
-        (out/'source-recovery-manifest.json').write_text(json.dumps({'base_build_commit':'9baba8621aeec0a1fa300711895eb242344da0ff','scope':'account integration source selection only, no signing credentials or question bank','files':manifest},indent=2))
+        (out/'source-recovery-manifest.json').write_text(json.dumps({'base_build_commit':'9baba8621aeec0a1fa300711895eb242344da0ff','scope':'synthetic Maestro fixture files only, no signing credentials or question bank','files':manifest},indent=2))
         with zipfile.ZipFile(Path(os.environ['RUNNER_TEMP'])/'pt-account-source.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
          for p in out.rglob('*'):
           if p.is_file():z.write(p,p.relative_to(out))
         print('Source selection verified:',len(manifest),'files.')
         PYRECOVER
-        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVTVENDQXJHZ0F3SUJBZ0lVRmVQTkhESHZySzFEZFFLRHZydERVaDlsWWxvd0RRWUpLb1pJaHZjTkFRRUwKQlFBd05ERXlNREFHQTFVRUF3d3BVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZV05qYjNWdWRDQnpiM1Z5WTJVZwpjbVZqYjNabGNua3dIaGNOTWpZeE1qTXdNVGd4TlRReVdoY05NamN3TVRBMk1UZ3hOVFF5V2pBME1USXdNQVlEClZRUUREQ2xRYUdGeWJXRlViM0FnUVc1a2NtOXBaQ0JoWTJOdmRXNTBJSE52ZFhKalpTQnlaV052ZG1WeWVUQ0MKQWFJd0RRWUpLb1pJaHZjTkFRRUJCUUFEZ2dHUEFEQ0NBWW9DZ2dHQkFLWHJTcGFSdThsQ1gzaVFhQ1VjZEtHTwo0dXhKUkxJeVlxWnF2SkdNVjZzT1BxOEZoVGlzSU9YdE5aSmhpQ3lBUTMxWWZac0VUdHB1Z0JkM01SUkMrdzBKCjBlNGlGOEFLOUwycTUvZG52WTMxOENadEpnUGxKaDdvT05IZ0lWaklMVngvTEQ3YUIwOGF5Unp6TGRkVm4vSWEKbUt1YS9vQU4xOGJnc3J4ZjRQVnZVaFhxczJ2Y0x3MHptNERQZ3YxUlkvallOYmVyOXhPUG5tSnRsTHVXbVhhZgp2cVJlOEhKeVhEUm13N0JKN2lYNzVIN3pBODFaSEVkcnlITU1SQkdXV3RMckxOZTk0S20xNTlRWkRoeC9OS1ltCkJxUmdCeEhoM0JENlFFWUFZdWQ5YldjZmVNaEdwYVRQRFBzdmlZL0txaEtwN0svckw2SlZBUkljOXRnQzFYeDQKOHZxeWpVck5xN0pHVnVMd2hvOG95eE41bHBvYjZsZURKWjFnWFlXeFdLZDAyRkFUZWRleW9WQUZ3dDVGS3ZpKwpjRDlWZlA0ZExNdEVPdDA3KzN1eitWOEl0OGlhNU4zdWxpS3pPcFA5QWJzalN3WStERWJiUGxEeC9TQVpTSk9sCmM0emY5cVNWM0w2ZG5OdjRBT1dkaUk5VVRzaWVvRzFHdWo3TnE1VHNLUUlEQVFBQm8xTXdVVEFkQmdOVkhRNEUKRmdRVWJzbjJEOC9uS2pXbVlHdU1RYVViSWxyZzJhRXdId1lEVlIwakJCZ3dGb0FVYnNuMkQ4L25LaldtWUd1TQpRYVViSWxyZzJhRXdEd1lEVlIwVEFRSC9CQVV3QXdFQi96QU5CZ2txaGtpRzl3MEJBUXNGQUFPQ0FZRUFqSU1ECkpZNTlOTnl6WnZrWVdJNk53SEg4UVdTNW5QKzBtNGg4RHZxM2FVQ0xoangvZTJIMm9MV3gvWlhYZXdrYVJIdlAKQ1psZDhyMjJ3WE1PZ1JLQWRJMmk0TnROeitNWnhlWU1wMmYvOFg1Tm8vVUYvVXZGUmJRVXVhU0tYWGxNbnpaWQpxM2ZoVy9LbVFOeklHWXBUcEQ5eG5EU21lUHFOWUsrRWI3M0hIN0VjZjlnUmlnVnZYSWNVSUdCUDNVK3FkSG1JCnB0c21ibzM2NnBVQ0o3R0djeFoxWlNtcTQwUStqVFJ2U080YzNONUxKZDZqeFdTcm1hU0IzRm1aNUY3OVltcFgKNVMvbVlZK1owakk0ZlJUVU9kZmYvTzJKUHkxS29hM0c5eCtJUkFtb2dOQXVpaWFWc1NpaHBGR0ozR3dWbEdlLwptR2VzbDlJU0V4NWh2aXNuTUUzVklLeUc4Tkh5OVBYTTVlN3N4eTV4SStraWlLSjNoNEVvN3FiYWhJQmdjWk9tCkx1anpuZTBIeTI1dzh4NFdIcER1Q1Qvb1NEWmViaUNlUEpabDlzcGVHMUZCd2lWVWxvYkFjcWdVTXZkUysyWmIKWVNqcU9ReVlybkRvZXVGRHgzVmNaRUNpejlOaHdTOFRaYnNlQU9xWXRlY1lhQVoweEl3Z2JTS1hkdjFvCi0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-account-recipient.crt.pem"
+        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVNVENDQXBtZ0F3SUJBZ0lVSjNpQmhCSGtua2RqUTFnVlVjMlVBdG9ob0tVd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0tERW1NQ1FHQTFVRUF3d2RVR2hoY20xaFZHOXdJRkZCSUdacGVIUjFjbVVnY21WamIzWmxjbmt3SGhjTgpNall4TWpNd01UZzBOVEF5V2hjTk1qY3dNVEF4TVRnME5UQXlXakFvTVNZd0pBWURWUVFEREIxUWFHRnliV0ZVCmIzQWdVVUVnWm1sNGRIVnlaU0J5WldOdmRtVnllVENDQWFJd0RRWUpLb1pJaHZjTkFRRUJCUUFEZ2dHUEFEQ0MKQVlvQ2dnR0JBT1lBcnJ4VFZ6NFdwZ0grTWgxSUtuZUJnbVJQTmF6MzlqazB5ZVZCakpmbUs5N3dJS0ZFREkxRwpSVFVUY1M2dlJZZnc1WlE3OVRNNWdiOFRsMG4xMEtvUDYyWlYwS2tRZ3J0Q1NkVUJVdXBqMTlMeGRhNklseGhpCjh2d2FtSjUvM2tENUlZc3Jvc2RuS0d2dHZKY0RjVjNFNjZFcUgwRm5GaFJ5YVMrMlArVnc4YXRrSkp1b2kxV2gKcDlGZmNGTVdTVVE4ZnRHS1V4WHk4bzVhd1crMzFVVGR4NUI0T0VhVlZjTkYxeEs5ZmxHNEE1bExrRmhvR3dNUwp3aGNRMUFTcmtJbGloQUdTS3VPTHB6WndJV2hkSjcrQTZrMmFJaytOdkZ0YTIva2VVdGRLMmZWR2RIR3plVnIvCnVwNDN2OXNWS3duSHFnZExVQkI2NExscUc5VjNPNllrVDNuei9zTzFsRlNoWVRrWWJVWWFhRHU4Vm12S3l5T1gKUnVtaFhjWEQwL3dNbWl3VFRmaGZqemI4UlNjZmFUNmI3UnBGY2huZmpxZStGS3JjSWdjUzBHb0JHai8xZUUrWgpuamFRWlBqOVg3Q0gzQk1XeW9HU0RNSmE3bWM0MlJLY1hWS1pseDBmM293a3hPS0FDd3h6QXVkOWUxVzRyWkJwCi8rT09vRng3eXdJREFRQUJvMU13VVRBZEJnTlZIUTRFRmdRVVVtWDlmcFlHOHVUMjZPYndTcEZzZVM5Q1R2NHcKSHdZRFZSMGpCQmd3Rm9BVVVtWDlmcFlHOHVUMjZPYndTcEZzZVM5Q1R2NHdEd1lEVlIwVEFRSC9CQVV3QXdFQgovekFOQmdrcWhraUc5dzBCQVFzRkFBT0NBWUVBVHViNTNpSGtoYWpKU29kSkl1bDlWWVpJbHdudGRSb3hyeTRGCjYwSTFYRnZ4R1QxeUluNnVQRXRlM3F1MXFxZUV2VlBidm00bFVJdUE4UUZtSGFGNjErdnZ2SDJ0YmoyWmg1UVgKWUtkSy8yTTIrNjJodllqM3VFenczTUtPa002SUc1RzlYQ0JUS0pvZ1c0TzdHVnRmSjR4bTY3Yk51S2dXQWprMgpsNjhlNzQ4QkFDTWw0d0wzRy9HeVpQWE5SdmZKemQzMXc2TzZFd21HdkZCTld6b3VjenBsZE1nZ3MxVGlibDd3ClVEREdVT2N3bjRHQ1FRNnErMktlV0NSclZwOEJrc3gxT3Z3V09JeDNlZDY1eTh0N2xFdnorT3liNFNjbjllek4KbklxeCt6ZUIvNy9jb0FYam1xc0I3R2ZiaHdKZjNyOGlxOEVIL1FraHUydFJpUkh3ekZVVUd1NXY1dVVDdzU5SgpjY3NYZm5RdldsNTh0d0JsbjNkRUs0amlMYnU5aU5JZHVMSkpqZEpRQk9vc2lUUG1ROHpNdXlzSmplUUVjdEk3Cm43QkxWK2VOdG5lTDByelIxOGxvT25MbmpFSHpmSHpRUkJKYUgxWDJobVNCUWFmM215eGkzRG1kbnN3TnRUSlAKQTA1Y2FBclplNFJTUDhuT0lCbmdoMWp0OU0vOQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0tCg==' | base64 -d > "$RUNNER_TEMP/pt-account-recipient.crt.pem"
         openssl cms -encrypt -aes-256-gcm -binary -in "$RUNNER_TEMP/pt-account-source.zip" -outform DER -out private-output/pharmatop-android-account-source.cms "$RUNNER_TEMP/pt-account-recipient.crt.pem"
         test -s private-output/pharmatop-android-account-source.cms
     - name: Upload encrypted account source only
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v137-Account-Source-Private
+        name: PharmaTop-v137-Maestro-Fixture-Private
         path: private-output/pharmatop-android-account-source.cms
         if-no-files-found: error
         retention-days: 1
