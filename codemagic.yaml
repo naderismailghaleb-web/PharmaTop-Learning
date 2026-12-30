@@ -1,6 +1,6 @@
 workflows:
   pharmatop-ios-simulator-private:
-    name: PharmaTop Learning iOS private account and privacy QA
+    name: PharmaTop Learning private Google onboarding and XP QA
     instance_type: mac_mini_m2
     max_build_duration: 30
     environment:
@@ -164,28 +164,33 @@ workflows:
         print('Explicit virtual pharmacy entry now shows its overview; resume remains unchanged.')
         PYOV
 
-        # The additional private QA overlay is encrypted; the input key is a protected variable.
-        test -n "${PT_IOS_PRIVACY_OVERLAY_V1_B64:-}"
-        /tmp/pt-ios-decrypt-venv/bin/python - <<'PYPRIVATE'
+        # Protected candidate overlay, no private code in repository.
+        test -n "${PT_IOS_INTEGRATED_OVERLAY_V2_B64:-}"
+        /tmp/pt-ios-decrypt-venv/bin/python - <<'PYOVERLAY'
         import base64,hashlib,io,os,pathlib,zipfile
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-        enc=pathlib.Path('build-support/ios-privacy-v1/overlay.enc').read_bytes()
-        assert hashlib.sha256(enc).hexdigest()=='bc295c2696e4f224ee0dbfc10b2d51a4c1f07cc5b80b9e6c19a1c3fc87bda8b6'
-        key=base64.b64decode(os.environ['PT_IOS_PRIVACY_OVERLAY_V1_B64'],validate=True)
-        plain=AESGCM(key).decrypt(enc[:12],enc[12:],b'pharmatop-ios-privacy-overlay-v1')
-        assert hashlib.sha256(plain).hexdigest()=='1f12ca93696a64fcc260abd6a4a0ef76d501e593cde8cebcca18e85573b87201'
-        with zipfile.ZipFile(io.BytesIO(plain)) as z:
-            allowed={'apply_age_candidate.py','apply_subscription_candidate.py','apply_fixture_privacy.py'}
-            assert set(z.namelist())==allowed
-            z.extractall('/tmp/pt-privacy-overlay')
-        PYPRIVATE
-        unset PT_IOS_PRIVACY_OVERLAY_V1_B64
-        python3 /tmp/pt-privacy-overlay/apply_age_candidate.py ios-source
-        python3 /tmp/pt-privacy-overlay/apply_subscription_candidate.py ios-source
-        python3 /tmp/pt-privacy-overlay/apply_fixture_privacy.py ios-source
-        rm -rf /tmp/pt-privacy-overlay
+        enc=pathlib.Path('build-support/ios-integrated-v2/overlay.enc').read_bytes()
+        assert hashlib.sha256(enc).hexdigest()=='a0e442c8a924fe2ac50a3f690edc4574b1c8c51fe0eb381f58ca0aba8c2cf8d9'
+        key=base64.b64decode(os.environ['PT_IOS_INTEGRATED_OVERLAY_V2_B64'],validate=True)
+        raw=AESGCM(key).decrypt(enc[:12],enc[12:],b'pharmatop-ios-private-integrated-v2')
+        assert hashlib.sha256(raw).hexdigest()=='8f6f64df5d300b2cb5e3b9e78f801b21806c632e066361129e03cfe12f7f97e1'
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            allowed={'apply_age_candidate.py','apply_subscription_candidate.py','apply_google_first_candidate.py','apply_xp_client_candidate.py','apply_fixture_privacy.py','apply_google_ui_fixture.py','test-google-first.cjs','test-xp-offline.cjs'}
+            assert set(z.namelist())==allowed;z.extractall('/tmp/pt-integrated-overlay')
+        PYOVERLAY
+        unset PT_IOS_INTEGRATED_OVERLAY_V2_B64
+        python3 /tmp/pt-integrated-overlay/apply_age_candidate.py ios-source
+        python3 /tmp/pt-integrated-overlay/apply_subscription_candidate.py ios-source
+        python3 /tmp/pt-integrated-overlay/apply_google_first_candidate.py ios-source
+        python3 /tmp/pt-integrated-overlay/apply_xp_client_candidate.py ios-source/App/Web
+        python3 /tmp/pt-integrated-overlay/apply_fixture_privacy.py ios-source
+        python3 /tmp/pt-integrated-overlay/apply_google_ui_fixture.py ios-source
+        cp /tmp/pt-integrated-overlay/test-google-first.cjs /tmp/pt-integrated-overlay/test-xp-offline.cjs ios-source/
+        (cd ios-source && node test-google-first.cjs && node test-xp-offline.cjs)
+        rm -rf /tmp/pt-integrated-overlay
         node --check ios-source/App/Web/account.js
-    - name: Test private account and privacy on two iPhone simulators
+        node --check ios-source/App/Web/offline.js
+    - name: Test first-time Google password and privacy on two iPhones
       script: "set -euo pipefail\numask 077\nmkdir -p private-result protected-output\n\
         trap 'rm -rf ios-source private-result /tmp/pt-ios-decrypt-venv /tmp/pt-matrix-derived\
         \ /tmp/pt-matrix-result.zip /tmp/pt-matrix-recipient.crt.pem' EXIT\nif ! command\
@@ -239,6 +244,7 @@ workflows:
         \ Debug -destination \"platform=iOS Simulator,id=$udid\" -derivedDataPath\
         \ /tmp/pt-matrix-derived -resultBundlePath \"../private-result/device-${i}.xcresult\"\
         \ -parallel-testing-enabled NO -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testPrivacyRegistrationAndCancellation\
+        \ -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testGoogleFirstPasswordBeforeProfile\
         \ CODE_SIGNING_ALLOWED=NO test-without-building > \"../private-result/device-${i}.log\"\
         \ 2>&1\n        result=$?\n        set -e\n        cd ..\n        echo \"\
         QA matrix result device $i: $result\"\n        printf '%s\\t%s\\t%s\\n' \"\
@@ -254,8 +260,8 @@ workflows:
         else\n    failures=1\nfi\npython3 - <<'PY'\nimport json,pathlib,re\np=pathlib.Path('private-result')\n\
         for log in sorted(p.glob('*.log')):\n    print(\"QA diagnostic:\",log.name)\n\
         \    lines=log.read_text(errors='replace').splitlines()\n    selected=[]\n\
-        \    for line in lines:\n        if re.search(r'QA matrix:|QA stage:|QA privacy:|\\\
-        berror:|\\bfatal error:|\\*\\* TEST |Test Case .* (failed|passed)|Executed\
+        \    for line in lines:\n        if re.search(r'QA matrix:|QA stage:|QA privacy:|QA\
+        \ google:|\\berror:|\\bfatal error:|\\*\\* TEST |Test Case .* (failed|passed)|Executed\
         \ \\d+ test|Failing tests:|Testing failed:',line):\n            line=re.sub(r'[^\\\
         s]+/([^/\\s]+\\.swift):',r'\\1:',line)\n            line=re.sub(r'https?://\\\
         S+','[URL]',line)\n            line=re.sub(r'[\\w.%-]+@[\\w.-]+\\.[A-Za-z]{2,}','[EMAIL]',line)\n\
@@ -269,7 +275,7 @@ workflows:
         \ explicit screenshots, not full simulator recordings.\nfind private-result\
         \ -name '*.mp4' -type f -delete\nfind private-result -name '*.xcresult' -type\
         \ d -prune -exec rm -rf '{}' +\nditto -c -k --keepParent private-result /tmp/pt-matrix-result.zip\n\
-        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVR1lXYkhqSCtzY1N1OVNiM0Roc3EwUkhEWkxBd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJR2xQVXlCd2NtbDJZV041SUhSbGMzUWdjbVZ6ZFd4MApJREV3TUI0WERUSTJNVEl6TURFNE1EazBNRm9YRFRJM01ERXdOakU0TURrME1Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lHbFBVeUJ3Y21sMllXTjVJSFJsYzNRZ2NtVnpkV3gwSURFd01JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQTMxanE0VzZjYlE3Mld2cUthdWY1djIwN3JRV1JJZDcrSnRmVwp6SFQ5UWtmZi9IZEpsZHN2S29MckNMVlRHeXZRYWExaVJMUUJ1SXBsbVdyL013TFRmSUhmelFYaTVEeFN1eFhGCkM0ckYrQlM1T3Y5eUVORkxzci9vaFVISERabGpld1FRdzlnbzdoSzQreG5OQVhxOW1DajE3V2hKdkxIUENwVGQKVWhFN1p1bzVSWFNmM1FpRUg1bCt6bVkrTXdYaTZNUTZvTHJUbnJCSEhLR2NVYmZ1cENtMEdoMWZqNEM3TDNhbgpIQ0QvTnhkOG41UEpIdXZKMHg0bzZsNytobjVjQnorY3FERG9aR0NTdzJxUWh4eE9UUG92WDFqWnFsYThhR3ZSCmhyYk9LWVFNcVFweW1sc3oyQ2VqbllYOVM4MTh0SE1mMFdhUkJOMDNCWjJOaEIvNG1BSEUrdzZzVnJ3alphZmwKZjQyTnIzUUpqWk5mSit0QXRNVUVFbzVHMWFZNStzRUJxNEI1YXV6dzNoSXh1Z1BWaE5PNlc5MEZjRDRCWEJVbQpOMy9RRTN6bEgvUGlzQkhmNjg2YWg3TjBFRDE5bDRBcTFVcDdZMXdMZHBSSEJpaDVheW1NdXZNc2R2VjBlRVBMCkFwbnNhazFBekVtbk1jWW9ZU2J0TDZFNHpmd0pBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlJVWGhGaVdrM1gKaDVQUFk5YjZITllBbUlRWFJ6QWZCZ05WSFNNRUdEQVdnQlJVWGhGaVdrM1hoNVBQWTliNkhOWUFtSVFYUnpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQXdtbmFHbkRuMzhXNFAxdGZFCm52eEVBb2hQOUtyQk5lMVZob09qK1ZBNm5RSnZjTklqLzBPMW5QNmlCOUgyNVFzS2ZMTEc1bjJpbk9UZFU1Z3QKblllMHE0MHRWMXR4UjZEdDNZSlFjTWhGckNzSGJQeERoeDgreU1VM0t0VmNsaDN2bUpmVWlTZ1doWmY0czROMQpsL2tCa3MzODM2a2ZSbW5SWEVucXgvditTdTNJa2JQckZRcWQ0S05wV1p2eDEwTnhhM0JnaCtMVU1qUkRrdkM5CnBBMERjcDdzZW51MUhzMlRTNDV1RUU0RmIvbWVlbUJZaC9YM3N2aGtVVGx1SmVZWW1PcWFpK0dBZUtrYWNIamYKQmgwb3U4NUVFYStkcUpDQlVSL2luRDJZM0RWbjBvbUU3SFBUckpEVDJrakRsalYzUTRTQzdNWCtQZ2NQR2hFQQpOWFpmY0hUVmFsTHVrZjREL0NnYzZodlpuSHlRWDUzc2FGMm4yVlJLcVdUczBIYUZZeWpVTy9UWkE1aER2N2RPCnN1dXNhc3p5azF3VDAxQ1ArYXZvWHh5cTJDT3EwODhEQ3lIdCtiMk8rSTNTenh3TE1hcEhCMU1xRURINE9pQk4KRC9iVGlYMEtHQndMV0RXUzNRVXJjczFxSnZVSW54WnVycGRRTUFKQTE1Tk9ha0E9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K'\
+        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVPekNDQXFPZ0F3SUJBZ0lVVERVNHo4MHRoRmZJQzlkMWRVcGlmZEVmaUhNd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0xURXJNQ2tHQTFVRUF3d2lVR2hoY20xaFZHOXdJR2xQVXlCaFkyTnZkVzUwSUdGdVpDQllVQ0JSUVNBeApNVEFlRncweU5qRXlNekF4T0RNM05EWmFGdzB5TnpBeE1EWXhPRE0zTkRaYU1DMHhLekFwQmdOVkJBTU1JbEJvCllYSnRZVlJ2Y0NCcFQxTWdZV05qYjNWdWRDQmhibVFnV0ZBZ1VVRWdNVEV3Z2dHaU1BMEdDU3FHU0liM0RRRUIKQVFVQUE0SUJqd0F3Z2dHS0FvSUJnUUNyOEZhNFVjb1VaUk8ydDg5TDVZdzJNRG5PcHpLa1JCYzNrUlpUbW0vNQpKYUpYVzNHdTgxTW9MTm0xS1QxU3NRY29xRnRXeCtDcGcxS1loVWx3c25Ya0syajByN1d4Rzk4djdPaHliZ1FPCmpCeUxrWkhqamFzaWk1Tm9rQ2U0Sjdvc2poL3J0WDNzSHJvc0JoQTlzbUpWaldZSTA1andrb093aTJ1OUdKckIKdGdBOS82VWNvZmxnQXhzeFViOVpXdmtaWDc4VWhqRFN3SG1nQU52OWRzWmUzMHBla2ZZcWpwRHRrcHNtdVkzMwpSVXdscU8rRm9sU0krZzZONC91bVZSVUJHVjlCSElSSTc3MDRIZmpVODRaY3kyTTd0ZlZEY2JaRWNlN3hNd2NDClppbXBhSWFTa0Yza2hva1ZEb1VyV2dYNWdkYlJTRTRQRC8yMGg5akE4dWF3VzQ5eXJHcEdBZTVMa3I1NnozaWsKeXBJdGJNYTZreE8rWUZNdm9wWiszdGNHS1JtS0hDVU1DeTBjUWVUYkVpRUhZTFZmRnpNYVRtcW9raXdDdmJFWgo2S2hveXhranI4VEtDTGdjajI2NVFHT2d0UWN6U3BTaS9xNEtQd2tQYUJWdFNkc3NsM1ZVVFlVS1J3VmxVa1cyCmxQMEJLNjlYZkN2cDRaWFNPMEc0Sk1NQ0F3RUFBYU5UTUZFd0hRWURWUjBPQkJZRUZNZHVwTEhON2RKczMwUVoKZHRVZWI3ZGNhSXJSTUI4R0ExVWRJd1FZTUJhQUZNZHVwTEhON2RKczMwUVpkdFVlYjdkY2FJclJNQThHQTFVZApFd0VCL3dRRk1BTUJBZjh3RFFZSktvWklodmNOQVFFTEJRQURnZ0dCQUJ4bk5yWG52N0V5WVpFNUdvdHJQc3l5Clo5ZHBMSDV5K05FdVRKVThGTjhVeUVkaUdtTzgrQnNjMDFkMjdLa2w3dk5mMHpocDNiRHo0cUFSN29selZnTlUKN2h6aGJzYk92S2g0WlhUTTNDdlZHUEpUSUFPTHJuTitjdnJUSGZQWUxtaFB3bXdsU2NvUHdSblNaZ2MwMHJqSwo2U0g3V1hsY3VmQnh5OW1ENm1vN1hpNXdIRFdtZGFTcWljTVFreGIxbzEyTE5mWjV3NURXL2JqSFNzTHE0ODBTCktzVkZzL0RkVnlJRE5HYlVYTlNla1ZjS0RSMmd4SWpVSHJWdThGL255QTFUY0M5UU4rTHk3ODJJOG1PbkdFWGgKaGRKY1hoSkp0WnU2T0gzZW1GN1BQQzN5elJvT09pMXRRYWNlNDlQK0xaSkZKWm9xV0tmOUc5ZkZ2L2VmM2U4SAp5QlFJbmw2S0tFbWpDWnhBYUxaaElSeTN3K0gySjFtSHI3NDlzM0JCREtBSWdaRkJiYkl3Ty9UNlRDL3p2aThZClg5bWFGRXVJTUU0UTgxNk5TbFJjd2Y1emFCejVUYXdDRUFLOWl2V1hXSlk4NnQ2Zm01NmtGOXprY3VHTm5sYVoKRWtXL2FScnNYZi9oUTZuYVZmMjBRa3pIMmU1ZVZ1bW5UTHVVdk5GRzRBPT0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo='\
         \ | base64 -D > /tmp/pt-matrix-recipient.crt.pem\n\"$(brew --prefix openssl@3)/bin/openssl\"\
         \ cms -encrypt -aes-256-gcm -binary -in /tmp/pt-matrix-result.zip -outform\
         \ DER -out protected-output/ios-matrix-result.cms /tmp/pt-matrix-recipient.crt.pem\n\
