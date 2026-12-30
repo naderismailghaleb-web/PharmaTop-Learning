@@ -1,0 +1,72 @@
+workflows:
+  pharmatop-ios-simulator-private:
+    name: PharmaTop Learning iOS private simulator QA
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+      groups:
+        - pharmatop_ios_simulator_only
+    scripts:
+      - name: Verify and decrypt private source bundle
+        script: |
+          set -euo pipefail
+          umask 077
+          set +x
+          test -n "${PT_IOS_TEMP_KEY_B64:-}"
+          python3 -m venv /tmp/pt-ios-decrypt-venv
+          /tmp/pt-ios-decrypt-venv/bin/python -m pip -q install cryptography==46.0.5
+          /tmp/pt-ios-decrypt-venv/bin/python - <<'PY'
+          import base64, hashlib, json, os, pathlib, zipfile, io
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          root=pathlib.Path('build-support/ios-standalone-v137')
+          manifest=json.loads((root/'manifest.json').read_text())
+          data=b''.join(p.read_bytes() for p in sorted(root.glob('part-*.bin')))
+          assert hashlib.sha256(data).hexdigest()==manifest['ciphertext_sha256']
+          key=base64.b64decode(os.environ['PT_IOS_TEMP_KEY_B64'],validate=True)
+          assert len(key)==32
+          raw=AESGCM(key).decrypt(data[:12],data[12:],b'pharmatop-standalone-ios-v137')
+          assert hashlib.sha256(raw).hexdigest()==manifest['archive_sha256']
+          with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+              for i in archive.infolist():
+                  p=pathlib.PurePosixPath(i.filename)
+                  assert not p.is_absolute() and '..' not in p.parts
+              archive.extractall('ios-source')
+          assert pathlib.Path('ios-source/App/Web/index.html').is_file()
+          print('Private source verified.')
+          PY
+          unset PT_IOS_TEMP_KEY_B64
+      - name: Build and test unsigned simulator application
+        script: |
+          set -euo pipefail
+          umask 077
+          mkdir -p private-result protected-output
+          trap 'rm -rf ios-source private-result /tmp/pt-ios-decrypt-venv /tmp/pt-ios-derived /tmp/pt-ios-result.xcresult /tmp/pt-ios-output.zip' EXIT
+          if ! command -v xcodegen >/dev/null; then brew install xcodegen >/dev/null; fi
+          xcodebuild -version
+          udid="$(xcrun simctl list devices available -j | python3 -c 'import sys,json;d=json.load(sys.stdin)["devices"];a=[x for k,v in d.items() if "iOS" in k for x in v if x.get("isAvailable") and x["name"].startswith("iPhone")];print(a[0]["udid"] if a else "")')"
+          test -n "$udid"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b >/dev/null
+          cd ios-source
+          xcodegen generate >/dev/null
+          set +e
+          xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath /tmp/pt-ios-derived -resultBundlePath /tmp/pt-ios-result.xcresult -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test > ../private-result/xcodebuild.log 2>&1
+          status=$?
+          set -e
+          cd ..
+          echo "$status" > private-result/exit.txt
+          if [ -d /tmp/pt-ios-derived/Build/Products/Debug-iphonesimulator/PharmaTopLearning.app ]; then
+              ditto -c -k --keepParent /tmp/pt-ios-derived/Build/Products/Debug-iphonesimulator/PharmaTopLearning.app private-result/PharmaTopLearning-iOS-Simulator.zip
+              xcrun simctl io "$udid" screenshot private-result/simulator.png >/dev/null 2>&1 || true
+          fi
+          if [ -d /tmp/pt-ios-result.xcresult ]; then
+              xcrun xcresulttool get test-results summary --path /tmp/pt-ios-result.xcresult > private-result/summary.json 2>/dev/null || true
+              xcrun xcresulttool export attachments --path /tmp/pt-ios-result.xcresult --output-path private-result/attachments >/dev/null 2>&1 || true
+          fi
+          ditto -c -k --keepParent private-result /tmp/pt-ios-output.zip
+          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-ios-output.zip -outform DER -out protected-output/ios-result.cms build-support/ios-v137-result-recipient.crt
+          echo "Simulator XCTest exit code: $status (encrypted artifact only)."
+          exit "$status"
+    artifacts:
+      - protected-output/ios-result.cms
