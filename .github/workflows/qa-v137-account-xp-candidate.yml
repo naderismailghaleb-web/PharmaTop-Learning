@@ -1,4 +1,4 @@
-name: PharmaTop Android account and XP candidate (isolated compile)
+name: PharmaTop Android isolated student account emulator QA
 'on':
   workflow_dispatch: {}
   push:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   qa:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
     - name: Checkout
       uses: actions/checkout@v6
@@ -138,6 +138,182 @@ jobs:
         gradle --no-daemon :app:assembleDebug
         test -s app/build/outputs/apk/debug/app-debug.apk
         echo 'Android debug compile succeeded, no app uploaded or installed.'
+    - name: Prepare network-disabled synthetic account fixture
+      working-directory: source/PharmaTop-Learning
+      run: |-
+        set -euo pipefail
+        python3 tests/maestro/fixture.py .
+        python3 - . <<'PY_FIXTURE'
+        from pathlib import Path
+        import sys
+        base=Path(sys.argv[1])
+        # Extend exact pre-existing network-disabled testing fixture only.
+        p=base/'app/src/main/java/co/pharmatop/learning/PharmaAuth.java'
+        s=p.read_text()
+        def once(a,b):
+         global s
+         assert s.count(a)==1,a
+         s=s.replace(a,b,1)
+        once('    private boolean qaSignedIn=false;', '''    private boolean qaSignedIn=false,qaRegister=false,qaFirstPassword=false,qaCancelPending=false;''')
+        once('        if("login".equals(action))qaSignedIn=true;', '''        if("login".equals(action))qaSignedIn=true;
+                if("google".equals(action)){qaSignedIn=true;qaRegister=true;qaFirstPassword=true;qaCancelPending=false;}
+                if("firstGooglePassword".equals(action)){
+                    if(!qaRegister||!qaFirstPassword||!"FixtureTest12345".equals(m.optString("password"))){send(obj("type","error","action",action,"note","Synthetic invalid password"));return;}
+                    qaFirstPassword=false;
+                }
+                if("profile".equals(action)){
+                    if(!qaRegister||qaFirstPassword||m.optString("name").length()<2||!m.isNull("ageBand")){send(obj("type","error","action",action,"note","Synthetic invalid profile"));return;}
+                    qaRegister=false;
+                }
+                if("cancelSubscriptionRequest".equals(action)){
+                    if(!qaSignedIn||qaRegister||qaCancelPending){send(obj("type","error","action",action,"note","Synthetic invalid cancellation"));return;}
+                    qaCancelPending=true;
+                }''')
+        once('        if("logout".equals(action))qaSignedIn=false;', '''        if("logout".equals(action)){qaSignedIn=false;qaRegister=false;qaFirstPassword=false;qaCancelPending=false;}''')
+        once('"plan","plus","name","QA Student","email","fixture@example.invalid","passwordSetup","set","hearts",', '''"plan",qaRegister?"registration_required":"plus","googlePasswordRequired",qaFirstPassword,"cancellationAvailable",!qaRegister,"cancellationPending",qaCancelPending,"name","QA Student","email","fixture@example.invalid","passwordSetup",qaFirstPassword?"":"set","hearts",''')
+        p.write_text(s)
+        manifest=(base/'app/src/main/AndroidManifest.xml').read_text()
+        assert 'android.permission.INTERNET' not in manifest
+        print('Synthetic account fixture added; network permission absent.')
+        PY_FIXTURE
+        cat > tests/maestro/03-google-account.yaml <<'QA_FLOW'
+        appId: co.pharmatop.learning
+        name: Synthetic Google password before profile and cancellation
+        ---
+        - launchApp:
+            clearState: true
+            permissions:
+              all: deny
+        - tapOn:
+            text: "متابعة.*"
+            optional: true
+        - extendedWaitUntil:
+            visible: "ميدان فارمي"
+            timeout: 40000
+        - tapOn:
+            id: "ptNavMore"
+        - tapOn: ".*حسابي والإعدادات.*"
+        - scrollUntilVisible:
+            element:
+              id: ".*googleLogin"
+            direction: DOWN
+        - tapOn:
+            id: ".*googleLogin"
+        - extendedWaitUntil:
+            visible: "أنشئ كلمة مرور خاصة بحسابك"
+            timeout: 20000
+        - assertNotVisible:
+            id: ".*saveProfile"
+        - scrollUntilVisible:
+            element:
+              id: ".*ptFirstPassword$"
+            direction: DOWN
+        - tapOn:
+            id: ".*ptFirstPassword$"
+        - inputText: "FixtureTest12345"
+        - hideKeyboard
+        - scrollUntilVisible:
+            element:
+              id: ".*ptFirstPasswordConfirm"
+            direction: DOWN
+        - tapOn:
+            id: ".*ptFirstPasswordConfirm"
+        - inputText: "FixtureTest12345"
+        - hideKeyboard
+        - scrollUntilVisible:
+            element:
+              id: ".*ptFirstPasswordSave"
+            direction: DOWN
+        - tapOn:
+            id: ".*ptFirstPasswordSave"
+        - extendedWaitUntil:
+            visible: "ما فئتك العمرية.*"
+            timeout: 20000
+        - assertNotVisible:
+            id: ".*ptFirstPasswordSave"
+        - scrollUntilVisible:
+            element:
+              id: ".*saveProfile"
+            direction: DOWN
+        - tapOn:
+            id: ".*saveProfile"
+        - extendedWaitUntil:
+            visible: "اشتراك Plus.*"
+            timeout: 20000
+        - scrollUntilVisible:
+            element:
+              id: ".*ptCancelSubscription"
+            direction: UP
+        - tapOn:
+            id: ".*ptCancelSubscription"
+        - assertVisible:
+            id: ".*ptCancelSend"
+        - tapOn:
+            id: ".*ptCancelBack"
+        - assertNotVisible:
+            id: ".*ptCancelSend"
+        - tapOn:
+            id: ".*ptCancelSubscription"
+        - tapOn:
+            id: ".*ptCancelSend"
+        - extendedWaitUntil:
+            visible: ".*قيد المعالجة.*"
+            timeout: 15000
+        - assertVisible: "اشتراك Plus.*"
+        - assertNotVisible:
+            id: ".*ptCancelSend"
+        QA_FLOW
+        gradle --no-daemon :app:assembleDebug
+        test -s app/build/outputs/apk/debug/app-debug.apk
+    - name: Install Maestro CLI
+      run: |
+        set -euo pipefail
+        curl -fsSL --retry 3 https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
+        unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-dist"
+        BIN="$(find "$RUNNER_TEMP/maestro-dist" -name maestro -type f -path '*/bin/maestro' | head -1)"
+        test -n "$BIN"
+        chmod +x "$BIN"
+        dirname "$BIN" >> "$GITHUB_PATH"
+    - name: Enable Linux KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm || true
+        if test -e /dev/kvm; then sudo chmod a+rw /dev/kvm; else echo "KVM unavailable; emulator action will select software fallback."; fi
+    - name: Prepare isolated emulator script
+      run: |-
+        cat > "$RUNNER_TEMP/pt-new-qa.sh" <<'QA_RUN'
+        set -euo pipefail
+        adb wait-for-device
+        adb shell svc wifi disable || true
+        adb shell svc data disable || true
+        adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk
+        for spec in 720x1600:280 480x960:160; do
+          size="${spec%:*}"; density="${spec#*:}"
+          adb shell wm size "$size"
+          adb shell wm density "$density"
+          adb shell input keyevent 82 || true
+          echo "Test configuration $spec"
+          maestro test --format junit --output "$RUNNER_TEMP/qa-${size}.xml" source/PharmaTop-Learning/tests/maestro/03-google-account.yaml
+        done
+        adb logcat -d -s AndroidRuntime:E | tail -30
+        QA_RUN
+        chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
+    - name: Maestro native emulator on two display configurations
+      uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+      env:
+        MAESTRO_CLI_NO_ANALYTICS: 'true'
+        JAVA_TOOL_OPTIONS: -Xmx768m
+      with:
+        api-level: 35
+        target: google_apis
+        arch: x86_64
+        profile: pixel_6
+        disable-animations: true
+        emulator-boot-timeout: 900
+        disable-linux-hw-accel: auto
+        emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2 -feature -Vulkan
+        script: bash "$RUNNER_TEMP/pt-new-qa.sh"
     - name: Clean private intermediate files
       if: always()
       run: |
