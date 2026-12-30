@@ -36,6 +36,49 @@ workflows:
           print('Private source verified.')
           PY
           unset PT_IOS_TEMP_KEY_B64
+          # Standard UIKit scene-lifecycle adapter for current SDKs.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('ios-source/App/AppDelegate.swift')
+          s=p.read_text()
+          # The existing app's root controller remains unchanged.
+          root=re.search(r'\.rootViewController\s*=\s*(\w+)\(\)',s).group(1)
+          a=s.index('    var window: UIWindow?')
+          b=s.index('\n}\n',a)+3
+          adapter='''    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { true }
+              func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+                  let c = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
+                  c.delegateClass = LearningSceneDelegate.self
+                  return c
+              }
+          }
+          final class LearningSceneDelegate: UIResponder, UIWindowSceneDelegate {
+              var window: UIWindow?
+              func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+                  guard let ws = scene as? UIWindowScene else { return }
+                  let w = UIWindow(windowScene: ws)
+                  w.rootViewController = ROOT()
+                  window = w
+                  w.makeKeyAndVisible()
+              }
+          }
+          '''.replace('ROOT()',root+'()')
+          s=s[:a]+adapter+s[b:]
+          p.write_text(s)
+          y=Path('ios-source/project.yml')
+          s=y.read_text()
+          assert 'UIApplicationSceneManifest' not in s
+          s=s.replace('        UILaunchScreen: {}','''        UILaunchScreen: {}
+                  UIApplicationSceneManifest:
+                    UIApplicationSupportsMultipleScenes: false
+                    UISceneConfigurations:
+                      UIWindowSceneSessionRoleApplication:
+                        - UISceneConfigurationName: Default Configuration
+                          UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).LearningSceneDelegate'''.replace('\n                  ','\n        '))
+          y.write_text(s)
+          print('Applied UIKit scene configuration.')
+          PY
       - name: Build and test unsigned simulator application
         script: |
           set -euo pipefail
@@ -56,6 +99,13 @@ workflows:
           set -e
           cd ..
           echo "$status" > private-result/exit.txt
+          appdir=/tmp/pt-ios-derived/Build/Products/Debug-iphonesimulator/PharmaTopLearning.app
+          if [ -d "$appdir" ]; then
+              if [ -f "$appdir/Web/index.html" ]; then echo "Bundled Web/index.html exists"; else echo "Bundled Web/index.html MISSING"; fi
+              /usr/libexec/PlistBuddy -c 'Print :UIApplicationSceneManifest' "$appdir/Info.plist" || true
+          fi
+          # Report system crash reason only, not full user/application logs.
+          xcrun simctl spawn "$udid" log show --last 15m --style compact --predicate 'eventMessage CONTAINS[c] "Bundled web app missing" OR eventMessage CONTAINS[c] "UIScene lifecycle" OR eventMessage CONTAINS[c] "Terminating app due to uncaught exception"' 2>/dev/null | tail -15 | sed -E 's/https?:[^ ]+/[URL]/g' || true
           if [ -d /tmp/pt-ios-derived/Build/Products/Debug-iphonesimulator/PharmaTopLearning.app ]; then
               ditto -c -k --keepParent /tmp/pt-ios-derived/Build/Products/Debug-iphonesimulator/PharmaTopLearning.app private-result/PharmaTopLearning-iOS-Simulator.zip
               xcrun simctl io "$udid" screenshot private-result/simulator.png >/dev/null 2>&1 || true
