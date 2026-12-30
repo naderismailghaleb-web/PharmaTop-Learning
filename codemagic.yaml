@@ -1,382 +1,279 @@
 workflows:
   pharmatop-ios-simulator-private:
-    name: PharmaTop Learning iOS pharmacy navigation and older devices
+    name: PharmaTop Learning iOS private account and privacy QA
     instance_type: mac_mini_m2
-    max_build_duration: 55
+    max_build_duration: 30
     environment:
       xcode: latest
       groups:
-        - pharmatop_ios_simulator_only
+      - pharmatop_ios_simulator_only
     scripts:
-      - name: Verify and decrypt private source bundle
-        script: |
-          set -euo pipefail
-          umask 077
-          set +x
-          test -n "${PT_IOS_TEMP_KEY_B64:-}"
-          python3 -m venv /tmp/pt-ios-decrypt-venv
-          /tmp/pt-ios-decrypt-venv/bin/python -m pip -q install cryptography==46.0.5
-          /tmp/pt-ios-decrypt-venv/bin/python - <<'PY'
-          import base64, hashlib, json, os, pathlib, zipfile, io
-          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-          root=pathlib.Path('build-support/ios-standalone-v137')
-          manifest=json.loads((root/'manifest.json').read_text())
-          data=b''.join(p.read_bytes() for p in sorted(root.glob('part-*.bin')))
-          assert hashlib.sha256(data).hexdigest()==manifest['ciphertext_sha256']
-          key=base64.b64decode(os.environ['PT_IOS_TEMP_KEY_B64'],validate=True)
-          assert len(key)==32
-          raw=AESGCM(key).decrypt(data[:12],data[12:],b'pharmatop-standalone-ios-v137')
-          assert hashlib.sha256(raw).hexdigest()==manifest['archive_sha256']
-          with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-              for i in archive.infolist():
-                  p=pathlib.PurePosixPath(i.filename)
-                  assert not p.is_absolute() and '..' not in p.parts
-              archive.extractall('ios-source')
-          assert pathlib.Path('ios-source/App/Web/index.html').is_file()
-          print('Private source verified.')
-          PY
-          unset PT_IOS_TEMP_KEY_B64
-          # Standard UIKit scene-lifecycle adapter for current SDKs.
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p=Path('ios-source/App/AppDelegate.swift')
-          s=p.read_text()
-          # The existing app's root controller remains unchanged.
-          root=re.search(r'\.rootViewController\s*=\s*(\w+)\(\)',s).group(1)
-          a=s.index('    var window: UIWindow?')
-          b=s.index('\n}\n',a)+3
-          adapter='''    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { true }
-              func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
-                  let c = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
-                  c.delegateClass = LearningSceneDelegate.self
-                  return c
-              }
-          }
-          final class LearningSceneDelegate: UIResponder, UIWindowSceneDelegate {
-              var window: UIWindow?
-              func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-                  guard let ws = scene as? UIWindowScene else { return }
-                  let w = UIWindow(windowScene: ws)
-                  w.rootViewController = ROOT()
-                  window = w
-                  w.makeKeyAndVisible()
-              }
-          }
-          '''.replace('ROOT()',root+'()')
-          s=s[:a]+adapter+s[b:]
-          p.write_text(s)
-          y=Path('ios-source/project.yml')
-          s=y.read_text()
-          assert 'UIApplicationSceneManifest' not in s
-          s=s.replace('        UILaunchScreen: {}','''        UILaunchScreen: {}
-                  UIApplicationSceneManifest:
-                    UIApplicationSupportsMultipleScenes: false
-                    UISceneConfigurations:
-                      UIWindowSceneSessionRoleApplication:
-                        - UISceneConfigurationName: Default Configuration
-                          UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).LearningSceneDelegate'''.replace('\n                  ','\n        '))
-          y.write_text(s)
-          print('Applied UIKit scene configuration.')
-          PY
+    - name: Verify and decrypt private source bundle
+      script: |
+        set -euo pipefail
+        umask 077
+        set +x
+        test -n "${PT_IOS_TEMP_KEY_B64:-}"
+        python3 -m venv /tmp/pt-ios-decrypt-venv
+        /tmp/pt-ios-decrypt-venv/bin/python -m pip -q install cryptography==46.0.5
+        /tmp/pt-ios-decrypt-venv/bin/python - <<'PY'
+        import base64, hashlib, json, os, pathlib, zipfile, io
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        root=pathlib.Path('build-support/ios-standalone-v137')
+        manifest=json.loads((root/'manifest.json').read_text())
+        data=b''.join(p.read_bytes() for p in sorted(root.glob('part-*.bin')))
+        assert hashlib.sha256(data).hexdigest()==manifest['ciphertext_sha256']
+        key=base64.b64decode(os.environ['PT_IOS_TEMP_KEY_B64'],validate=True)
+        assert len(key)==32
+        raw=AESGCM(key).decrypt(data[:12],data[12:],b'pharmatop-standalone-ios-v137')
+        assert hashlib.sha256(raw).hexdigest()==manifest['archive_sha256']
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            for i in archive.infolist():
+                p=pathlib.PurePosixPath(i.filename)
+                assert not p.is_absolute() and '..' not in p.parts
+            archive.extractall('ios-source')
+        assert pathlib.Path('ios-source/App/Web/index.html').is_file()
+        print('Private source verified.')
+        PY
+        unset PT_IOS_TEMP_KEY_B64
+        # Standard UIKit scene-lifecycle adapter for current SDKs.
+        python3 - <<'PY'
+        from pathlib import Path
+        import re
+        p=Path('ios-source/App/AppDelegate.swift')
+        s=p.read_text()
+        # The existing app's root controller remains unchanged.
+        root=re.search(r'\.rootViewController\s*=\s*(\w+)\(\)',s).group(1)
+        a=s.index('    var window: UIWindow?')
+        b=s.index('\n}\n',a)+3
+        adapter='''    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { true }
+            func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+                let c = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
+                c.delegateClass = LearningSceneDelegate.self
+                return c
+            }
+        }
+        final class LearningSceneDelegate: UIResponder, UIWindowSceneDelegate {
+            var window: UIWindow?
+            func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+                guard let ws = scene as? UIWindowScene else { return }
+                let w = UIWindow(windowScene: ws)
+                w.rootViewController = ROOT()
+                window = w
+                w.makeKeyAndVisible()
+            }
+        }
+        '''.replace('ROOT()',root+'()')
+        s=s[:a]+adapter+s[b:]
+        p.write_text(s)
+        y=Path('ios-source/project.yml')
+        s=y.read_text()
+        assert 'UIApplicationSceneManifest' not in s
+        s=s.replace('        UILaunchScreen: {}','''        UILaunchScreen: {}
+                UIApplicationSceneManifest:
+                  UIApplicationSupportsMultipleScenes: false
+                  UISceneConfigurations:
+                    UIWindowSceneSessionRoleApplication:
+                      - UISceneConfigurationName: Default Configuration
+                        UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).LearningSceneDelegate'''.replace('\n                  ','\n        '))
+        y.write_text(s)
+        print('Applied UIKit scene configuration.')
+        PY
 
-          # Test the native media-to-library transition without recycling the app session.
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('ios-source/App/MediaView.swift')
-          s=p.read_text()
-          old='Button(action:dismiss){Image(systemName:"chevron.right").frame(width:44,height:44)}'
-          assert s.count(old)==1
-          p.write_text(s.replace(old,old+'.accessibilityIdentifier("nativeMediaClose").accessibilityLabel("Close media")'))
-          p=Path('ios-source/UITests/PharmaTopLearningUITests.swift')
-          s=p.read_text()
-          a=s.index('        app.terminate()',s.index('func testNativeMediaAndLibrary'))
-          b=s.index('        let library=',a)
-          s=s[:a]+'''        print("QA stage: media actions completed")
-                  let closeMedia=app.buttons["nativeMediaClose"]
-                  XCTAssertTrue(closeMedia.waitForExistence(timeout:30),"native media close control");closeMedia.tap()
-                  let home=button(app,"الرئيسية")
-                  XCTAssertTrue(home.waitForExistence(timeout:30),"returned to bundled app");home.tap()
-                  let app2=app
-          '''.replace('\n                  ','\n        ')+s[b:]
-          s=s.replace('        button(app,"المزيد").tap()\n        let account=button(app,"حسابي والإعدادات");XCTAssertTrue(account.waitForExistence(timeout:15));account.tap()', '''        print("QA stage: opening account")
-                  let home=button(app,"الرئيسية")
-                  if home.isHittable {home.tap()}
-                  let account=button(app,"حسابي والإعدادات")
-                  if !account.isHittable {
-                      let more=button(app,"المزيد")
-                      XCTAssertTrue(more.waitForExistence(timeout:30),"more tab");more.tap()
-                      if !account.waitForExistence(timeout:20) && more.isHittable {more.tap()}
-                  }
-                  XCTAssertTrue(account.waitForExistence(timeout:30),"account menu item");account.tap()
-                  print("QA stage: account screen reached")'''.replace('\n                  ','\n        '))
-          assert 'nativeMediaClose' in s and 'QA stage: account screen reached' in s
-          p.write_text(s)
-          print('Fixture QA navigation now retains the session.')
-          PY
+        # Test the native media-to-library transition without recycling the app session.
+        python3 - <<'PY'
+        from pathlib import Path
+        p=Path('ios-source/App/MediaView.swift')
+        s=p.read_text()
+        old='Button(action:dismiss){Image(systemName:"chevron.right").frame(width:44,height:44)}'
+        assert s.count(old)==1
+        p.write_text(s.replace(old,old+'.accessibilityIdentifier("nativeMediaClose").accessibilityLabel("Close media")'))
+        p=Path('ios-source/UITests/PharmaTopLearningUITests.swift')
+        s=p.read_text()
+        a=s.index('        app.terminate()',s.index('func testNativeMediaAndLibrary'))
+        b=s.index('        let library=',a)
+        s=s[:a]+'''        print("QA stage: media actions completed")
+                let closeMedia=app.buttons["nativeMediaClose"]
+                XCTAssertTrue(closeMedia.waitForExistence(timeout:30),"native media close control");closeMedia.tap()
+                let home=button(app,"الرئيسية")
+                XCTAssertTrue(home.waitForExistence(timeout:30),"returned to bundled app");home.tap()
+                let app2=app
+        '''.replace('\n                  ','\n        ')+s[b:]
+        s=s.replace('        button(app,"المزيد").tap()\n        let account=button(app,"حسابي والإعدادات");XCTAssertTrue(account.waitForExistence(timeout:15));account.tap()', '''        print("QA stage: opening account")
+                let home=button(app,"الرئيسية")
+                if home.isHittable {home.tap()}
+                let account=button(app,"حسابي والإعدادات")
+                if !account.isHittable {
+                    let more=button(app,"المزيد")
+                    XCTAssertTrue(more.waitForExistence(timeout:30),"more tab");more.tap()
+                    if !account.waitForExistence(timeout:20) && more.isHittable {more.tap()}
+                }
+                XCTAssertTrue(account.waitForExistence(timeout:30),"account menu item");account.tap()
+                print("QA stage: account screen reached")'''.replace('\n                  ','\n        '))
+        assert 'nativeMediaClose' in s and 'QA stage: account screen reached' in s
+        p.write_text(s)
+        print('Fixture QA navigation now retains the session.')
+        PY
 
-          # Prevent WKWebView automatic focus zoom and retain the login draft during refresh.
-          python3 - <<'PYFIX'
-          from pathlib import Path
-          root=Path('ios-source/App/Web')
-          css=root/'pt-hub/hub.css'
-          css.write_text(css.read_text()+'\n/* iOS: readable controls without input-focus zoom; pinch zoom remains available. */\ninput:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, select {font-size:max(16px,1rem)!important;}\n')
-          html=root/'index.html'
-          t=html.read_text()
-          old='autocomplete="username" dir="ltr" id="loginEmail" type="email"'
-          assert t.count(old)==1
-          html.write_text(t.replace(old,old+' inputmode="email" autocapitalize="none" spellcheck="false"'))
-          account=root/'account.js'
-          t=account.read_text()
-          old="el('loginPassword').value='';if(!passwordOpen)"
-          assert t.count(old)==1
-          t=t.replace(old,"if(signed)el('loginPassword').value='';if(!passwordOpen)")
-          old="if(!email||!password){note('أدخل البريد وكلمة المرور.');return}send('login',{email,password});el('loginPassword').value=''"
-          assert t.count(old)==1
-          t=t.replace(old,"if(!email||!password){note('أدخل البريد وكلمة المرور.');return}document.activeElement?.blur?.();send('login',{email,password});el('loginPassword').value=''")
-          account.write_text(t)
-          p=Path('ios-source/UITests/PharmaTopLearningUITests.swift')
-          t=p.read_text()
-          old='XCTAssertTrue(email.waitForExistence(timeout:15));email.tap();email.typeText("fixture@example.invalid")'
-          assert t.count(old)==1
-          t=t.replace(old,'''XCTAssertTrue(email.waitForExistence(timeout:15));email.tap()
-                  _ = app.keyboards.firstMatch.waitForExistence(timeout:8)
-                  email.typeText("fixture@example.invalid")
-                  if (email.value as? String ?? "").isEmpty {email.tap();email.typeText("fixture@example.invalid")}
-                  XCTAssertEqual(email.value as? String,"fixture@example.invalid","email field must retain typed input")'''.replace('\n                  ','\n        '))
-          t=t.replace('XCTAssertTrue(member.waitForExistence(timeout:25))','XCTAssertTrue(member.waitForExistence(timeout:35),"signed-in member email must appear")')
-          p.write_text(t)
-          print('Patched iOS input zoom, login draft and fixture assertions.')
-          PYFIX
+        # Prevent WKWebView automatic focus zoom and retain the login draft during refresh.
+        python3 - <<'PYFIX'
+        from pathlib import Path
+        root=Path('ios-source/App/Web')
+        css=root/'pt-hub/hub.css'
+        css.write_text(css.read_text()+'\n/* iOS: readable controls without input-focus zoom; pinch zoom remains available. */\ninput:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, select {font-size:max(16px,1rem)!important;}\n')
+        html=root/'index.html'
+        t=html.read_text()
+        old='autocomplete="username" dir="ltr" id="loginEmail" type="email"'
+        assert t.count(old)==1
+        html.write_text(t.replace(old,old+' inputmode="email" autocapitalize="none" spellcheck="false"'))
+        account=root/'account.js'
+        t=account.read_text()
+        old="el('loginPassword').value='';if(!passwordOpen)"
+        assert t.count(old)==1
+        t=t.replace(old,"if(signed)el('loginPassword').value='';if(!passwordOpen)")
+        old="if(!email||!password){note('أدخل البريد وكلمة المرور.');return}send('login',{email,password});el('loginPassword').value=''"
+        assert t.count(old)==1
+        t=t.replace(old,"if(!email||!password){note('أدخل البريد وكلمة المرور.');return}document.activeElement?.blur?.();send('login',{email,password});el('loginPassword').value=''")
+        account.write_text(t)
+        p=Path('ios-source/UITests/PharmaTopLearningUITests.swift')
+        t=p.read_text()
+        old='XCTAssertTrue(email.waitForExistence(timeout:15));email.tap();email.typeText("fixture@example.invalid")'
+        assert t.count(old)==1
+        t=t.replace(old,'''XCTAssertTrue(email.waitForExistence(timeout:15));email.tap()
+                _ = app.keyboards.firstMatch.waitForExistence(timeout:8)
+                email.typeText("fixture@example.invalid")
+                if (email.value as? String ?? "").isEmpty {email.tap();email.typeText("fixture@example.invalid")}
+                XCTAssertEqual(email.value as? String,"fixture@example.invalid","email field must retain typed input")'''.replace('\n                  ','\n        '))
+        t=t.replace('XCTAssertTrue(member.waitForExistence(timeout:25))','XCTAssertTrue(member.waitForExistence(timeout:35),"signed-in member email must appear")')
+        p.write_text(t)
+        print('Patched iOS input zoom, login draft and fixture assertions.')
+        PYFIX
 
-          # Explicit pharmacy entry opens the overview, not a scrolled resume position.
-          python3 - <<'PYOV'
-          from pathlib import Path
-          p=Path('ios-source/App/Web/app.js')
-          s=p.read_text()
-          old="$('virtualPharmacy').onclick=()=>openTrack(ptVirtualPharmacyTrack)"
-          assert s.count(old)==1
-          s=s.replace(old,"$('virtualPharmacy').onclick=()=>openTrack(ptVirtualPharmacyTrack,{overview:true})")
-          old='if(returning||options.jumpOnly){focusCurrentChallenge();}else {focusJourney();'
-          assert s.count(old)==1
-          s=s.replace(old,'if(options.overview){window.scrollTo(0,0);renderTrail(true);updateJump();}else if(returning||options.jumpOnly){focusCurrentChallenge();}else {focusJourney();')
-          p.write_text(s)
-          print('Explicit virtual pharmacy entry now shows its overview; resume remains unchanged.')
-          PYOV
+        # Explicit pharmacy entry opens the overview, not a scrolled resume position.
+        python3 - <<'PYOV'
+        from pathlib import Path
+        p=Path('ios-source/App/Web/app.js')
+        s=p.read_text()
+        old="$('virtualPharmacy').onclick=()=>openTrack(ptVirtualPharmacyTrack)"
+        assert s.count(old)==1
+        s=s.replace(old,"$('virtualPharmacy').onclick=()=>openTrack(ptVirtualPharmacyTrack,{overview:true})")
+        old='if(returning||options.jumpOnly){focusCurrentChallenge();}else {focusJourney();'
+        assert s.count(old)==1
+        s=s.replace(old,'if(options.overview){window.scrollTo(0,0);renderTrail(true);updateJump();}else if(returning||options.jumpOnly){focusCurrentChallenge();}else {focusJourney();')
+        p.write_text(s)
+        print('Explicit virtual pharmacy entry now shows its overview; resume remains unchanged.')
+        PYOV
 
-          # Add student-flow coverage using expectations derived from the private bundled exercise.
-          python3 - <<'PY'
-          from pathlib import Path
-          import json
-          root=Path('ios-source')
-          p=root/'UITests/PharmaTopLearningUITests.swift'
-          s=p.read_text()
-          assert 'nativeMediaClose' in s
-          src=(root/'App/Web/pt-hub/bank-review-data.js').read_text()
-          data=json.JSONDecoder().raw_decode(src[src.index('{'):])[0]
-          lesson=data['dispense'][0]
-          correct=lesson['options'][lesson['answer']]
-          wrong=lesson['options'][(lesson['answer']+1)%len(lesson['options'])]
-          q2=data['dispense'][1]['text']
-          # The expected answer is derived on the protected build computer from the bundled asset, not committed raw.
-          def literal(v): return json.dumps(v,ensure_ascii=False)
-          test=r'''
-              private func visibleTap(_ app:XCUIApplication,_ el:XCUIElement,_ context:String, directionUp:Bool=true) {
-                  _ = el.waitForExistence(timeout:6)
-                  for _ in 0..<6 {
-                      if el.exists && el.isHittable { break }
-                      if directionUp { app.swipeUp() } else { app.swipeDown() }
-                  }
-                  if !el.isHittable {
-                      let screenshot=XCTAttachment(screenshot:app.screenshot())
-                      screenshot.name="Fixture blocked at "+context
-                      screenshot.lifetime = .keepAlways
-                      add(screenshot)
-                      let hierarchy=XCTAttachment(string:app.debugDescription)
-                      hierarchy.name="Fixture accessibility at "+context
-                      hierarchy.lifetime = .keepAlways
-                      add(hierarchy)
-                  }
-                  XCTAssertTrue(el.isHittable,"Not hittable: "+context)
-                  el.tap()
-              }
-              private func hasText(_ app:XCUIApplication,_ label:String,_ seconds:TimeInterval=20)->Bool {
-                  app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@",label)).firstMatch.waitForExistence(timeout:seconds)
-              }
-              func testExtendedStudentJourney() {
-                  let app=launchApp()
-                  loginFixture(app)
-                  print("QA matrix: fixture sign-in verified")
-                  let edit=button(app,"عدّل شخصيتك")
-                  if edit.exists {visibleTap(app,edit,"avatar editor")}
-                  else {visibleTap(app,button(app,"تخصيص شخصيتي"),"avatar editor")}
-                  XCTAssertTrue(hasText(app,"شكل الوجه"),"face customization")
-                  visibleTap(app,button(app,"متابعة"),"avatar next")
-                  XCTAssertTrue(hasText(app,"لون البشرة"),"skin customization")
-                  visibleTap(app,button(app,"متابعة"),"skin next")
-                  XCTAssertTrue(hasText(app,"تسريحة الشعر"),"hair customization")
-                  let snap=XCTAttachment(screenshot:app.screenshot());snap.name="Fixture avatar wizard";snap.lifetime = .keepAlways;add(snap)
-                  visibleTap(app,button(app,"حفظ الشخصية"),"save fixture avatar")
-                  XCTAssertTrue(button(app,"ميدان فارمي").waitForExistence(timeout:25))
-                  print("QA matrix: avatar wizard verified")
-                  visibleTap(app,app.buttons["ميدان فارمي"],"field tab",directionUp:false)
-                  visibleTap(app,button(app,"التدريب والتحديات"),"training menu")
-                  visibleTap(app,button(app,"الصيدلية الافتراضية 2D"),"virtual pharmacy")
-                  XCTAssertTrue(hasText(app,"تدريبات إضافية"),"pharmacy supplemental overview visible")
-                  visibleTap(app,button(app,"محاكاة صرف الدواء"),"dispensing simulation")
-                  print("QA matrix: pharmacy simulation button opened")
-                  let join=button(app,"أوافق وأبدأ التدريب")
-                  if join.waitForExistence(timeout:12) { visibleTap(app,join,"fixture league join") }
-                  XCTAssertTrue(hasText(app,"محاكاة صرف الدواء",30),"simulation opened")
-                  let wrongAnswer=button(app,__WRONG__)
-                  visibleTap(app,wrongAnswer,"wrong answer")
-                  XCTAssertTrue(hasText(app,"إجابة خاطئة"),"wrong answer feedback")
-                  let rightAnswer=button(app,__RIGHT__)
-                  visibleTap(app,rightAnswer,"correct answer")
-                  XCTAssertTrue(hasText(app,"إجابة صحيحة"),"correct answer feedback")
-                  visibleTap(app,button(app,"متابعة"),"next simulation question")
-                  if !hasText(app,__NEXTQ__,6) { app.swipeDown() }
-                  XCTAssertTrue(hasText(app,__NEXTQ__,20),"advanced to next question")
-                  print("QA matrix: simulation wrong/correct/next verified")
-                  let shot=XCTAttachment(screenshot:app.screenshot());shot.name="Fixture practice";shot.lifetime = .keepAlways;add(shot)
-                  visibleTap(app,app.buttons["ميدان فارمي"],"field tab after simulation",directionUp:false)
-                  visibleTap(app,button(app,"التدريب والتحديات"),"training menu")
-                  visibleTap(app,button(app,"فك شفرة الروشتات"),"Rx decoder")
-                  visibleTap(app,button(app,"عرض الوصفات التدريبية"),"native Rx")
-                  XCTAssertTrue(hasText(app,"وصفة اختبار اصطناعية"),"native Rx case")
-                  visibleTap(app,button(app,"1. A"),"fixture Rx selection")
-                  visibleTap(app,button(app,"تحقق من الإجابة"),"fixture Rx submit")
-                  XCTAssertTrue(hasText(app,"إجابة صحيحة"),"native Rx feedback")
-                  if !hasText(app,"نتيجة محلية؛ لا نقاط حقيقية",5) {app.swipeUp()}
-                  XCTAssertTrue(hasText(app,"نتيجة محلية؛ لا نقاط حقيقية"),"fixture only confirmation")
-                  print("QA matrix: native Rx feedback verified")
-                  let rx=XCTAttachment(screenshot:app.screenshot());rx.name="Fixture Rx result";rx.lifetime = .keepAlways;add(rx)
-              }
-          '''
-          test=test.replace('__WRONG__',literal(wrong)).replace('__RIGHT__',literal(correct)).replace('__NEXTQ__',literal(q2[:65]))
-          assert '__' not in test
-          assert s.endswith('}\n')
-          p.write_text(s[:-2]+test+'}\n')
-          print('Expanded UI tests prepared.')
-          PY
-      - name: Test student workflows on compact and large iPhone simulators
-        script: |
-          set -euo pipefail
-          umask 077
-          mkdir -p private-result protected-output
-          trap 'rm -rf ios-source private-result /tmp/pt-ios-decrypt-venv /tmp/pt-matrix-derived /tmp/pt-matrix-result.zip /tmp/pt-matrix-recipient.crt.pem' EXIT
-          if ! command -v xcodegen >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen >/dev/null; fi
-          xcodebuild -version
-          xcrun simctl list devices available -j > /tmp/pt-matrix-devices.json
-          echo "Installed device types and runtimes for older-model QA:"
-          xcrun simctl list devicetypes | grep -E 'iPhone (14|15|16)( |\()' || true
-          xcrun simctl list runtimes
-          python3 -c 'import json; d=json.load(open("/tmp/pt-matrix-devices.json"))["devices"]; print("Available older iPhone simulators:",[(r,x["name"]) for r,rows in d.items() for x in rows if x.get("isAvailable") and x["name"].startswith(("iPhone 14","iPhone 15","iPhone 16"))])' 
-          python3 - <<'PY' > /tmp/pt-matrix-targets.txt
-          import json,subprocess,sys,re
-          def simctl(*a): return subprocess.run(['xcrun','simctl',*a],capture_output=True,text=True)
-          d=json.load(open('/tmp/pt-matrix-devices.json'))['devices']
-          devices={}
-          for runtime,rows in sorted(d.items(),reverse=True):
-              if 'iOS' not in runtime: continue
-              for x in rows:
-                  if x.get('isAvailable') and x['name'].startswith('iPhone'):
-                      devices.setdefault(x['name'],x['udid'])
-          selected=[]
-          for name in ('iPhone 17e','iPhone 17 Pro Max'):
-              if name in devices: selected.append((name,devices[name]))
-          runtimes=json.loads(simctl('list','runtimes','-j').stdout)['runtimes']
-          general=[r for r in runtimes if r.get('isAvailable') and re.fullmatch(r'com\.apple\.CoreSimulator\.SimRuntime\.iOS-\d+(?:-\d+)*',r.get('identifier',''))]
-          general.sort(key=lambda r:tuple(int(x) for x in re.findall(r'\d+',r.get('version',''))),reverse=True)
-          for name in ('iPhone 14','iPhone 15','iPhone 16'):
-              if name in devices: selected.append((name,devices[name]));continue
-              typ='com.apple.CoreSimulator.SimDeviceType.'+name.replace(' ','-')
-              for runtime in general:
-                  types=runtime.get('supportedDeviceTypes')
-                  if types and not any((x.get('identifier') if isinstance(x,dict) else x)==typ for x in types):
-                      print('QA model '+name+' not supported by '+runtime['identifier'],file=sys.stderr);continue
-                  created=simctl('create',name,typ,runtime['identifier'])
-                  uid=created.stdout.strip()
-                  if created.returncode==0 and re.fullmatch(r'[0-9A-Fa-f-]{36}',uid):
-                      print('QA model '+name+' created on '+runtime['identifier'],file=sys.stderr)
-                      selected.append((name,uid));break
-                  print('QA model '+name+' unavailable on '+runtime['identifier']+': '+created.stderr.strip()[:220],file=sys.stderr)
-              else: print('QA model '+name+' unavailable on installed runtimes',file=sys.stderr)
-          assert selected,'No requested iPhone simulators available'
-          for name,uid in selected: print(name+'|'+uid)
-          PY
-          echo 'Selected distinct iPhone devices:'
-          cut -d '|' -f 1 /tmp/pt-matrix-targets.txt
-          cp /tmp/pt-matrix-targets.txt private-result/device-targets.txt
-          count=$(wc -l < /tmp/pt-matrix-targets.txt | tr -d ' ')
-          test "$count" -ge 2 || { echo "Only one iPhone model available; coverage limited"; }
-          first="$(head -1 /tmp/pt-matrix-targets.txt | cut -d '|' -f 2)"
-          cd ios-source
-          xcodegen generate >/dev/null
-          set +e
-          xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Debug -destination "platform=iOS Simulator,id=$first" -derivedDataPath /tmp/pt-matrix-derived CODE_SIGNING_ALLOWED=NO build-for-testing > ../private-result/build.log 2>&1
-          compile=$?
-          set -e
-          cd ..
-          echo "Build-for-testing exit: $compile"
-          failures=0
-          if [ "$compile" -eq 0 ]; then
-              i=0
-              while IFS='|' read -r name udid; do
-                  i=$((i+1))
-                  echo "QA matrix device $i: $name"
-                  xcrun simctl boot "$udid" || true
-                  xcrun simctl bootstatus "$udid" -b >/dev/null
-                  cd ios-source
-                  set +e
-                  xcodebuild -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration Debug -destination "platform=iOS Simulator,id=$udid" -derivedDataPath /tmp/pt-matrix-derived -resultBundlePath "../private-result/device-${i}.xcresult" -parallel-testing-enabled NO -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testExtendedStudentJourney CODE_SIGNING_ALLOWED=NO test-without-building > "../private-result/device-${i}.log" 2>&1
-                  result=$?
-                  set -e
-                  cd ..
-                  echo "QA matrix result device $i: $result"
-                  printf '%s\t%s\t%s\n' "$i" "$name" "$result" >> private-result/results.tsv
-                  xcrun simctl io "$udid" screenshot "private-result/device-${i}.png" >/dev/null 2>&1 || true
-                  if [ -d "private-result/device-${i}.xcresult" ]; then
-                      xcrun xcresulttool get test-results summary --path "private-result/device-${i}.xcresult" > "private-result/device-${i}-summary.json" 2>/dev/null || true
-                      xcrun xcresulttool export attachments --path "private-result/device-${i}.xcresult" --output-path "private-result/device-${i}-attachments" >/dev/null 2>&1 || true
-                  fi
-                  if [ "$result" -ne 0 ]; then failures=$((failures+1)); fi
-                  xcrun simctl shutdown "$udid" || true
-              done < /tmp/pt-matrix-targets.txt
-          else
-              failures=1
-          fi
-          python3 - <<'PY'
-          import json,pathlib,re
-          p=pathlib.Path('private-result')
-          for log in sorted(p.glob('*.log')):
-              print("QA diagnostic:",log.name)
-              lines=log.read_text(errors='replace').splitlines()
-              selected=[]
-              for line in lines:
-                  if re.search(r'QA matrix:|QA stage:|\berror:|\bfatal error:|\*\* TEST |Test Case .* (failed|passed)|Executed \d+ test|Failing tests:|Testing failed:',line):
-                      line=re.sub(r'[^\s]+/([^/\s]+\.swift):',r'\1:',line)
-                      line=re.sub(r'https?://\S+','[URL]',line)
-                      line=re.sub(r'[\w.%-]+@[\w.-]+\.[A-Za-z]{2,}','[EMAIL]',line)
-                      line=re.sub(r'[A-Za-z0-9_-]{48,}','[TOKEN]',line)
-                      selected.append(line.strip()[:350])
-              for line in list(dict.fromkeys(selected))[-35:]: print(line)
-          for s in sorted(p.glob('*-summary.json')):
-              if s.stat().st_size:
-                  try:
-                      v=json.loads(s.read_text()); print("QA summary",s.name,{k:v.get(k) for k in ('result','totalTestCount','passedTests','failedTests','skippedTests')})
-                  except ValueError: pass
-          PY
-          if [ -f private-result/results.tsv ]; then cat private-result/results.tsv; fi
-          # Keep concise diagnostics and explicit screenshots, not full simulator recordings.
-          find private-result -name '*.mp4' -type f -delete
-          find private-result -name '*.xcresult' -type d -prune -exec rm -rf '{}' +
-          ditto -c -k --keepParent private-result /tmp/pt-matrix-result.zip
-          printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVYekNDQXNlZ0F3SUJBZ0lVTVY5b09xMFFGeEtMY3FaR3dkazZqMXV4WVg4d0RRWUpLb1pJaHZjTkFRRUwKQlFBd1B6RTlNRHNHQTFVRUF3dzBVR2hoY20xaFZHOXdJRzlzWkdWeUxXUmxkbWxqWlNCemFXMTFiR0YwYjNJZwpVVUVnZEhKaGJuTnBaVzUwSUhKbGMzVnNkREFlRncweU5qRXlNekF4TmpVM01URmFGdzB5TnpBeE1ESXhOalUzCk1URmFNRDh4UFRBN0JnTlZCQU1NTkZCb1lYSnRZVlJ2Y0NCdmJHUmxjaTFrWlhacFkyVWdjMmx0ZFd4aGRHOXkKSUZGQklIUnlZVzV6YVdWdWRDQnlaWE4xYkhRd2dnR2lNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUJqd0F3Z2dHSwpBb0lCZ1FEY0M0bURrZjNmMmZoS1VjS25vSFdrMS8rSFU3QWsyZE9OdldrYm1ILzdGcm9UbDlVY0pyMkdxZk1hCjhxMGhsRFVXMkpDUW43S0N4Yzc2RDl5Tm9uMUlMdDEzSHRBWUV0d1BuWXZvK0J3U214YkFkeGh1MDdCYys4VzgKU3ZYYXI5S0tlTnhTNjdCNWRIYWJmYXhYS2pCWmNnZkwwbTJJQXhOK3IxNmptZlRPb3BMUnFMdHlVeUhIL1BHSwpkRFRGNFRiRVpMaFB4eXBPMFhOQnZlVnR5d21DeDRhY0xldVovQjY0WW05V2I0bzRtQ1JmL3VCalB0RDNCL2o0Ci9yd2haM0JCa1p6am5oU3hoQis2YTA0RS9OV1BQazNWNDJKNGVCcXZoSzR3di9MOFFwSUFxcVFNYzlCamsvSnYKYkh2TmZ5cDRDNys1OTcwQzhXeXVMZjBySWNzQkJxRTE1M21SeUhYNVk2YjFzTk92ZDZlKzRjKzlGRCtGWjN1bQpMcnM5d1piWDBOUTlRSVl3MjFnam1OQk5qQlhWbVQvWmdyQ0UxU3B0anJ1cXBuckQ0MHIwTERSanVZRWE4TzJOCmZLSERBMzJyVHM0dCtjYlE1d2piZ1NEZllBbi9ncTV1Q2UvdXRJbDQrQmhnaVBSdGk2dTg1aFdydkhFek9VRU4KMHd5aGdvc0NBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGRWNIbllyWHlFelBINmpoVVdUZ3luYzhhN0hzTUI4RwpBMVVkSXdRWU1CYUFGRWNIbllyWHlFelBINmpoVVdUZ3luYzhhN0hzTUE4R0ExVWRFd0VCL3dRRk1BTUJBZjh3CkRRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFKNzNaS3NkcldUdUp1RzcxZFE1aXR4UUJOZWUzM3VncUY1UDlzWnkKblQ0MlIxZWxxcGNaMVY1VElwSmg4RUlIL1NoV0FvcTlReittKzVkU01Da2grVUtFaUwwbDBzQ2J6cXN2dk9qYwp4N1dQYktHQTZmbXlkSTJyTkJtLzZsTFZwWXV1WEg5eGlaTFNmaVpET3dnWlBqNVhqLzg3L0lzUzErQWtxK3NTClJXK05aZ1N3VklEdGdMWHUzRjlwa24yZzNoYng3bDY0Sk5YZmtRZFF5WTlWUzU1MzB0eEFJODQ1Vk84ZTZ5dUwKaHFuVVZ3VkFuWlBvVWhZSFlHZVM2MXU4RmEyUGw0ZUV5cVlyc3JyZGJBSnNlSEM3bXJMR1docVJKOW9MTXJ0RwpnUk9XSi83RTVVeXcwT3Z0ZDZqNnlTZml2T241anBsTWJjS2RYR2J1RFozaGxKOWlhMy9jMS9lN1ZwUEl3S2s1Cm5zNEF3OVozS2VMVVNYOW1mNytNL1JjSER0NGx1RXAyclpNWEwvTzRNMTFFcHR2Zm0xdXVoaWwvR0hWck5Cd3gKQnRSSWxId3ZtVU1YS1NUNmlnOGNMb3o5aWpiWXNDMk1Zb3MrVkxpNTJ3NGdnTHEvS3dQZVhBbEJTVzJCSUorbgpCQjloZWxjUTQwUXpsQ2FQemtvb1krZjZzUT09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -D > /tmp/pt-matrix-recipient.crt.pem
-          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -aes-256-gcm -binary -in /tmp/pt-matrix-result.zip -outform DER -out protected-output/ios-matrix-result.cms /tmp/pt-matrix-recipient.crt.pem
-          if [ "$count" -lt 5 ]; then echo "QA coverage incomplete: $count of 5 requested models"; fi
-          if [ "$failures" -ne 0 ]; then exit 1; fi
+        # The additional private QA overlay is encrypted; the input key is a protected variable.
+        test -n "${PT_IOS_PRIVACY_OVERLAY_V1_B64:-}"
+        /tmp/pt-ios-decrypt-venv/bin/python - <<'PYPRIVATE'
+        import base64,hashlib,io,os,pathlib,zipfile
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        enc=pathlib.Path('build-support/ios-privacy-v1/overlay.enc').read_bytes()
+        assert hashlib.sha256(enc).hexdigest()=='bc295c2696e4f224ee0dbfc10b2d51a4c1f07cc5b80b9e6c19a1c3fc87bda8b6'
+        key=base64.b64decode(os.environ['PT_IOS_PRIVACY_OVERLAY_V1_B64'],validate=True)
+        plain=AESGCM(key).decrypt(enc[:12],enc[12:],b'pharmatop-ios-privacy-overlay-v1')
+        assert hashlib.sha256(plain).hexdigest()=='1f12ca93696a64fcc260abd6a4a0ef76d501e593cde8cebcca18e85573b87201'
+        with zipfile.ZipFile(io.BytesIO(plain)) as z:
+            allowed={'apply_age_candidate.py','apply_subscription_candidate.py','apply_fixture_privacy.py'}
+            assert set(z.namelist())==allowed
+            z.extractall('/tmp/pt-privacy-overlay')
+        PYPRIVATE
+        unset PT_IOS_PRIVACY_OVERLAY_V1_B64
+        python3 /tmp/pt-privacy-overlay/apply_age_candidate.py ios-source
+        python3 /tmp/pt-privacy-overlay/apply_subscription_candidate.py ios-source
+        python3 /tmp/pt-privacy-overlay/apply_fixture_privacy.py ios-source
+        rm -rf /tmp/pt-privacy-overlay
+        node --check ios-source/App/Web/account.js
+    - name: Test private account and privacy on two iPhone simulators
+      script: "set -euo pipefail\numask 077\nmkdir -p private-result protected-output\n\
+        trap 'rm -rf ios-source private-result /tmp/pt-ios-decrypt-venv /tmp/pt-matrix-derived\
+        \ /tmp/pt-matrix-result.zip /tmp/pt-matrix-recipient.crt.pem' EXIT\nif ! command\
+        \ -v xcodegen >/dev/null; then HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen\
+        \ >/dev/null; fi\nxcodebuild -version\nxcrun simctl list devices available\
+        \ -j > /tmp/pt-matrix-devices.json\necho \"Installed device types and runtimes\
+        \ for older-model QA:\"\nxcrun simctl list devicetypes | grep -E 'iPhone (14|15|16)(\
+        \ |\\()' || true\nxcrun simctl list runtimes\npython3 -c 'import json; d=json.load(open(\"\
+        /tmp/pt-matrix-devices.json\"))[\"devices\"]; print(\"Available older iPhone\
+        \ simulators:\",[(r,x[\"name\"]) for r,rows in d.items() for x in rows if\
+        \ x.get(\"isAvailable\") and x[\"name\"].startswith((\"iPhone 14\",\"iPhone\
+        \ 15\",\"iPhone 16\"))])' \npython3 - <<'PY' > /tmp/pt-matrix-targets.txt\n\
+        import json,subprocess,sys,re\ndef simctl(*a): return subprocess.run(['xcrun','simctl',*a],capture_output=True,text=True)\n\
+        d=json.load(open('/tmp/pt-matrix-devices.json'))['devices']\ndevices={}\n\
+        for runtime,rows in sorted(d.items(),reverse=True):\n    if 'iOS' not in runtime:\
+        \ continue\n    for x in rows:\n        if x.get('isAvailable') and x['name'].startswith('iPhone'):\n\
+        \            devices.setdefault(x['name'],x['udid'])\nselected=[]\nfor name\
+        \ in ('iPhone 17e',):\n    if name in devices: selected.append((name,devices[name]))\n\
+        runtimes=json.loads(simctl('list','runtimes','-j').stdout)['runtimes']\ngeneral=[r\
+        \ for r in runtimes if r.get('isAvailable') and re.fullmatch(r'com\\.apple\\\
+        .CoreSimulator\\.SimRuntime\\.iOS-\\d+(?:-\\d+)*',r.get('identifier',''))]\n\
+        general.sort(key=lambda r:tuple(int(x) for x in re.findall(r'\\d+',r.get('version',''))),reverse=True)\n\
+        for name in ('iPhone 14',):\n    if name in devices: selected.append((name,devices[name]));continue\n\
+        \    typ='com.apple.CoreSimulator.SimDeviceType.'+name.replace(' ','-')\n\
+        \    for runtime in general:\n        types=runtime.get('supportedDeviceTypes')\n\
+        \        if types and not any((x.get('identifier') if isinstance(x,dict) else\
+        \ x)==typ for x in types):\n            print('QA model '+name+' not supported\
+        \ by '+runtime['identifier'],file=sys.stderr);continue\n        created=simctl('create',name,typ,runtime['identifier'])\n\
+        \        uid=created.stdout.strip()\n        if created.returncode==0 and\
+        \ re.fullmatch(r'[0-9A-Fa-f-]{36}',uid):\n            print('QA model '+name+'\
+        \ created on '+runtime['identifier'],file=sys.stderr)\n            selected.append((name,uid));break\n\
+        \        print('QA model '+name+' unavailable on '+runtime['identifier']+':\
+        \ '+created.stderr.strip()[:220],file=sys.stderr)\n    else: print('QA model\
+        \ '+name+' unavailable on installed runtimes',file=sys.stderr)\nassert selected,'No\
+        \ requested iPhone simulators available'\nfor name,uid in selected: print(name+'|'+uid)\n\
+        PY\necho 'Selected distinct iPhone devices:'\ncut -d '|' -f 1 /tmp/pt-matrix-targets.txt\n\
+        cp /tmp/pt-matrix-targets.txt private-result/device-targets.txt\ncount=$(wc\
+        \ -l < /tmp/pt-matrix-targets.txt | tr -d ' ')\ntest \"$count\" -ge 2 || {\
+        \ echo \"Only one iPhone model available; coverage limited\"; }\nfirst=\"\
+        $(head -1 /tmp/pt-matrix-targets.txt | cut -d '|' -f 2)\"\ncd ios-source\n\
+        xcodegen generate >/dev/null\nset +e\nxcodebuild -project PharmaTopLearning.xcodeproj\
+        \ -scheme PharmaTopLearning -configuration Debug -destination \"platform=iOS\
+        \ Simulator,id=$first\" -derivedDataPath /tmp/pt-matrix-derived CODE_SIGNING_ALLOWED=NO\
+        \ build-for-testing > ../private-result/build.log 2>&1\ncompile=$?\nset -e\n\
+        cd ..\necho \"Build-for-testing exit: $compile\"\nfailures=0\nif [ \"$compile\"\
+        \ -eq 0 ]; then\n    i=0\n    while IFS='|' read -r name udid; do\n      \
+        \  i=$((i+1))\n        echo \"QA matrix device $i: $name\"\n        xcrun\
+        \ simctl boot \"$udid\" || true\n        xcrun simctl bootstatus \"$udid\"\
+        \ -b >/dev/null\n        cd ios-source\n        set +e\n        xcodebuild\
+        \ -project PharmaTopLearning.xcodeproj -scheme PharmaTopLearning -configuration\
+        \ Debug -destination \"platform=iOS Simulator,id=$udid\" -derivedDataPath\
+        \ /tmp/pt-matrix-derived -resultBundlePath \"../private-result/device-${i}.xcresult\"\
+        \ -parallel-testing-enabled NO -only-testing:PharmaTopLearningUITests/PharmaTopLearningUITests/testPrivacyRegistrationAndCancellation\
+        \ CODE_SIGNING_ALLOWED=NO test-without-building > \"../private-result/device-${i}.log\"\
+        \ 2>&1\n        result=$?\n        set -e\n        cd ..\n        echo \"\
+        QA matrix result device $i: $result\"\n        printf '%s\\t%s\\t%s\\n' \"\
+        $i\" \"$name\" \"$result\" >> private-result/results.tsv\n        xcrun simctl\
+        \ io \"$udid\" screenshot \"private-result/device-${i}.png\" >/dev/null 2>&1\
+        \ || true\n        if [ -d \"private-result/device-${i}.xcresult\" ]; then\n\
+        \            xcrun xcresulttool get test-results summary --path \"private-result/device-${i}.xcresult\"\
+        \ > \"private-result/device-${i}-summary.json\" 2>/dev/null || true\n    \
+        \        xcrun xcresulttool export attachments --path \"private-result/device-${i}.xcresult\"\
+        \ --output-path \"private-result/device-${i}-attachments\" >/dev/null 2>&1\
+        \ || true\n        fi\n        if [ \"$result\" -ne 0 ]; then failures=$((failures+1));\
+        \ fi\n        xcrun simctl shutdown \"$udid\" || true\n    done < /tmp/pt-matrix-targets.txt\n\
+        else\n    failures=1\nfi\npython3 - <<'PY'\nimport json,pathlib,re\np=pathlib.Path('private-result')\n\
+        for log in sorted(p.glob('*.log')):\n    print(\"QA diagnostic:\",log.name)\n\
+        \    lines=log.read_text(errors='replace').splitlines()\n    selected=[]\n\
+        \    for line in lines:\n        if re.search(r'QA matrix:|QA stage:|QA privacy:|\\\
+        berror:|\\bfatal error:|\\*\\* TEST |Test Case .* (failed|passed)|Executed\
+        \ \\d+ test|Failing tests:|Testing failed:',line):\n            line=re.sub(r'[^\\\
+        s]+/([^/\\s]+\\.swift):',r'\\1:',line)\n            line=re.sub(r'https?://\\\
+        S+','[URL]',line)\n            line=re.sub(r'[\\w.%-]+@[\\w.-]+\\.[A-Za-z]{2,}','[EMAIL]',line)\n\
+        \            line=re.sub(r'[A-Za-z0-9_-]{48,}','[TOKEN]',line)\n         \
+        \   selected.append(line.strip()[:350])\n    for line in list(dict.fromkeys(selected))[-35:]:\
+        \ print(line)\nfor s in sorted(p.glob('*-summary.json')):\n    if s.stat().st_size:\n\
+        \        try:\n            v=json.loads(s.read_text()); print(\"QA summary\"\
+        ,s.name,{k:v.get(k) for k in ('result','totalTestCount','passedTests','failedTests','skippedTests')})\n\
+        \        except ValueError: pass\nPY\nif [ -f private-result/results.tsv ];\
+        \ then cat private-result/results.tsv; fi\n# Keep concise diagnostics and\
+        \ explicit screenshots, not full simulator recordings.\nfind private-result\
+        \ -name '*.mp4' -type f -delete\nfind private-result -name '*.xcresult' -type\
+        \ d -prune -exec rm -rf '{}' +\nditto -c -k --keepParent private-result /tmp/pt-matrix-result.zip\n\
+        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVR1lXYkhqSCtzY1N1OVNiM0Roc3EwUkhEWkxBd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJR2xQVXlCd2NtbDJZV041SUhSbGMzUWdjbVZ6ZFd4MApJREV3TUI0WERUSTJNVEl6TURFNE1EazBNRm9YRFRJM01ERXdOakU0TURrME1Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lHbFBVeUJ3Y21sMllXTjVJSFJsYzNRZ2NtVnpkV3gwSURFd01JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQTMxanE0VzZjYlE3Mld2cUthdWY1djIwN3JRV1JJZDcrSnRmVwp6SFQ5UWtmZi9IZEpsZHN2S29MckNMVlRHeXZRYWExaVJMUUJ1SXBsbVdyL013TFRmSUhmelFYaTVEeFN1eFhGCkM0ckYrQlM1T3Y5eUVORkxzci9vaFVISERabGpld1FRdzlnbzdoSzQreG5OQVhxOW1DajE3V2hKdkxIUENwVGQKVWhFN1p1bzVSWFNmM1FpRUg1bCt6bVkrTXdYaTZNUTZvTHJUbnJCSEhLR2NVYmZ1cENtMEdoMWZqNEM3TDNhbgpIQ0QvTnhkOG41UEpIdXZKMHg0bzZsNytobjVjQnorY3FERG9aR0NTdzJxUWh4eE9UUG92WDFqWnFsYThhR3ZSCmhyYk9LWVFNcVFweW1sc3oyQ2VqbllYOVM4MTh0SE1mMFdhUkJOMDNCWjJOaEIvNG1BSEUrdzZzVnJ3alphZmwKZjQyTnIzUUpqWk5mSit0QXRNVUVFbzVHMWFZNStzRUJxNEI1YXV6dzNoSXh1Z1BWaE5PNlc5MEZjRDRCWEJVbQpOMy9RRTN6bEgvUGlzQkhmNjg2YWg3TjBFRDE5bDRBcTFVcDdZMXdMZHBSSEJpaDVheW1NdXZNc2R2VjBlRVBMCkFwbnNhazFBekVtbk1jWW9ZU2J0TDZFNHpmd0pBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlJVWGhGaVdrM1gKaDVQUFk5YjZITllBbUlRWFJ6QWZCZ05WSFNNRUdEQVdnQlJVWGhGaVdrM1hoNVBQWTliNkhOWUFtSVFYUnpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQXdtbmFHbkRuMzhXNFAxdGZFCm52eEVBb2hQOUtyQk5lMVZob09qK1ZBNm5RSnZjTklqLzBPMW5QNmlCOUgyNVFzS2ZMTEc1bjJpbk9UZFU1Z3QKblllMHE0MHRWMXR4UjZEdDNZSlFjTWhGckNzSGJQeERoeDgreU1VM0t0VmNsaDN2bUpmVWlTZ1doWmY0czROMQpsL2tCa3MzODM2a2ZSbW5SWEVucXgvditTdTNJa2JQckZRcWQ0S05wV1p2eDEwTnhhM0JnaCtMVU1qUkRrdkM5CnBBMERjcDdzZW51MUhzMlRTNDV1RUU0RmIvbWVlbUJZaC9YM3N2aGtVVGx1SmVZWW1PcWFpK0dBZUtrYWNIamYKQmgwb3U4NUVFYStkcUpDQlVSL2luRDJZM0RWbjBvbUU3SFBUckpEVDJrakRsalYzUTRTQzdNWCtQZ2NQR2hFQQpOWFpmY0hUVmFsTHVrZjREL0NnYzZodlpuSHlRWDUzc2FGMm4yVlJLcVdUczBIYUZZeWpVTy9UWkE1aER2N2RPCnN1dXNhc3p5azF3VDAxQ1ArYXZvWHh5cTJDT3EwODhEQ3lIdCtiMk8rSTNTenh3TE1hcEhCMU1xRURINE9pQk4KRC9iVGlYMEtHQndMV0RXUzNRVXJjczFxSnZVSW54WnVycGRRTUFKQTE1Tk9ha0E9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K'\
+        \ | base64 -D > /tmp/pt-matrix-recipient.crt.pem\n\"$(brew --prefix openssl@3)/bin/openssl\"\
+        \ cms -encrypt -aes-256-gcm -binary -in /tmp/pt-matrix-result.zip -outform\
+        \ DER -out protected-output/ios-matrix-result.cms /tmp/pt-matrix-recipient.crt.pem\n\
+        if [ \"$count\" -lt 5 ]; then echo \"QA coverage incomplete: $count of 5 requested\
+        \ models\"; fi\nif [ \"$failures\" -ne 0 ]; then exit 1; fi\n"
     artifacts:
-      - protected-output/ios-matrix-result.cms
-
-
+    - protected-output/ios-matrix-result.cms
