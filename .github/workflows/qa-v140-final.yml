@@ -1,4 +1,4 @@
-name: Android v1.5.5 identical canonical bank faster cold startup
+name: Android v1.5.6 isolated reconnect sync coalescing from v1.5.4
 'on':
   workflow_dispatch: {}
   push:
@@ -124,12 +124,12 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v154.key" "$RUNNER_TEMP/pt-v154.enc" "$RUNNER_TEMP/pt-v154.zip"
         rm -f "$RUNNER_TEMP/pt-v154.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v154.zip" | cut -d ' ' -f 1)" = '8fdffb16720b92a90ad2957057b1a825abda294cf3938dcb0180e4ed79e4b85a'
-        test "$(sha256sum build-support/android-v155-startup-profile/overlay.enc | cut -d ' ' -f 1)" = '98eb2870310f7c3ebde388ccf7cfc765ba7b7cec2305363bcaa300315a8f1725'
-        test "$(sha256sum build-support/android-v155-startup-profile/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = 'dbcf06ed32a60c5f42eccc42c3192a0daa13b69f9ec09d9539228e913a2b1a78'
-        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v155-startup-profile/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v155.key"
-        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v155.key" build-support/android-v155-startup-profile/overlay.enc "$RUNNER_TEMP/pt-v155.zip"
-        rm -f "$RUNNER_TEMP/pt-v155.key"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v155.zip" | cut -d ' ' -f 1)" = '5cb19478c97426504e59021116e0fef2c150e26d02ed0cf7d05385c86205d9d7'
+        test "$(sha256sum build-support/android-v156-sync/overlay.enc | cut -d ' ' -f 1)" = '707f99c947d5625cf2adbeaf99582ec3bd81e2c50a67fee5d6b6a4a560756237'
+        test "$(sha256sum build-support/android-v156-sync/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '3aa23d07f4f49e68b7891c660712c2fedb1d13c04e1da73bd03aa3100e8055f1'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v156-sync/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v156.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v156.key" build-support/android-v156-sync/overlay.enc "$RUNNER_TEMP/pt-v156.zip"
+        rm -f "$RUNNER_TEMP/pt-v156.key"
+        test "$(sha256sum "$RUNNER_TEMP/pt-v156.zip" | cut -d ' ' -f 1)" = '0c7ce44fd5661382f494a8e18ee81282fd9c7ae74056fb0b4d0be9688b35de8f'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -298,25 +298,22 @@ jobs:
         unzip -q "$RUNNER_TEMP/pt-v154.zip" -d "$RUNNER_TEMP/pt-v154"
         python3 "$RUNNER_TEMP/pt-v154/apply.py" "$S"
         rm -f "$RUNNER_TEMP/pt-v154.zip"
-        mkdir -p "$RUNNER_TEMP/pt-v155"
-        unzip -q "$RUNNER_TEMP/pt-v155.zip" -d "$RUNNER_TEMP/pt-v155"
-        node "$RUNNER_TEMP/pt-v155/node-profile.cjs" "$S/app/src/main/assets" > "$RUNNER_TEMP/pt-bank-before.json"
-        python3 "$RUNNER_TEMP/pt-v155/apply.py" "$S"
-        node "$RUNNER_TEMP/pt-v155/node-profile.cjs" "$S/app/src/main/assets" > "$RUNNER_TEMP/pt-bank-after.json"
-        python3 - "$S" "$RUNNER_TEMP/pt-bank-before.json" "$RUNNER_TEMP/pt-bank-after.json" <<'PY_V155'
-        import json,sys,hashlib
+        mkdir -p "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v154-sync-baseline"
+        unzip -q "$RUNNER_TEMP/pt-v156.zip" -d "$RUNNER_TEMP/pt-v156"
+        cp "$S/app/src/main/assets/account.js" "$S/app/src/main/assets/offline-sync.js" "$S/app/src/main/assets/offline.js" "$S/app/src/main/assets/hearts.js" "$RUNNER_TEMP/pt-v154-sync-baseline/"
+        python3 "$RUNNER_TEMP/pt-v156/apply.py" "$S"
+        node "$RUNNER_TEMP/pt-v156/test-exact-sync-scheduler.cjs" "$RUNNER_TEMP/pt-v154-sync-baseline" "$S/app/src/main/assets"
+        python3 - "$S" <<'PY_V156'
+        import hashlib,sys
         from pathlib import Path
-        root=Path(sys.argv[1]); a,b=[json.loads(Path(p).read_text()) for p in sys.argv[2:]]
-        assert a['trackDigest']==b['trackDigest'] and a['inventory']==b['inventory'] and a['viewInventory']==b['viewInventory'], 'canonical output differs'
-        ta,tb=[next(x['eval'] for x in j['records'] if x['name']=='game-expansion-v091.js') for j in (a,b)]
-        print('Canonical track/hub/metadata digest unchanged:',a['trackDigest'],'v091 before/after evaluation ms:',ta,tb)
-        assert hashlib.sha256((root/'app/src/main/assets/pt-hub/bank-review-data.js').read_bytes()).hexdigest()=='99663b132960be96495696fc3f10fa699ddbbfcae2e8fb3796272eca46d0c98e'
-        assert hashlib.sha256((root/'app/src/main/assets/offline-sync.js').read_bytes()).hexdigest()=='b922f46a4b4744b224db6fc61f03efe490e3c995d4206b0ad9693a2555b8ac90'
+        root=Path(sys.argv[1]);a=root/'app/src/main/assets'
+        for n,h in {'game-expansion-v091.js':'abd1af9dedeaff005a769b3920738e7f66b99b6c9a003574d89aa19d6301ca57','pt-hub/bank-review-data.js':'99663b132960be96495696fc3f10fa699ddbbfcae2e8fb3796272eca46d0c98e','pt-hub/journey-units-v150.js':'3d0af84b4fa4e71528f7ac81bd4125d0034be5146b986b6c62f6d06a9fc29f1e'}.items():
+            assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 125').replace("versionName '1.5.4'","versionName '1.5.5'"))
-        PY_V155
-        rm -rf "$RUNNER_TEMP/pt-v155" "$RUNNER_TEMP/pt-v155.zip" "$RUNNER_TEMP/pt-bank-before.json" "$RUNNER_TEMP/pt-bank-after.json"
+        gp.write_text(s.replace('versionCode 124','versionCode 126').replace("versionName '1.5.4'","versionName '1.5.6'"))
+        PY_V156
+        rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         cp "$RUNNER_TEMP/pt-v142-virtual/08-virtual-pharmacy.yaml" "$S/tests/maestro/08-virtual-pharmacy.yaml"
         node --check "$S/app/src/main/assets/pt-hub/virtual-care-v142.js"
         node --check "$S/app/src/main/assets/virtual-scene-v085.js"
@@ -411,7 +408,7 @@ jobs:
         "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='125' versionName='1.5.5'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='126' versionName='1.5.6'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Encrypt verified signed candidate for owner
@@ -421,15 +418,15 @@ jobs:
         umask 077
         mkdir -p protected-output
         printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
-        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.5.5.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem"
-        test -s protected-output/PharmaTop-Learning-v1.5.5.apk.cms
+        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.5.6.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+        test -s protected-output/PharmaTop-Learning-v1.5.6.apk.cms
         sha256sum PharmaTop-Learning.apk | cut -d ' ' -f 1 > protected-output/apk-sha256.txt
         rm -f "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/aligned.apk"
     - name: Upload encrypted private signed APK candidate
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v155-FinalQA-Signed-Private
+        name: PharmaTop-v156-FinalQA-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -699,7 +696,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v155-FinalQA-Visual-${{ matrix.profile }}
+        name: PharmaTop-v156-FinalQA-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
