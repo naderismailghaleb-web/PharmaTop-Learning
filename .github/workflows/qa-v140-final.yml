@@ -140,9 +140,9 @@ jobs:
         test "$(sha256sum "$RUNNER_TEMP/pt-v141.zip" | cut -d '' '' -f 1)" = ''a98525b9d9497e95a4d7c46b8fdbc8693dfcf6168c20b6071d60aea6a3552d51''
 
 
-        test "$(sha256sum build-support/android-v142-virtual/overlay.enc | cut -d '' '' -f 1)" = ''da161d04cfb1cd63fa9723a7d3ec7df40c1820eb5e297c602557e174f05f36f0''
+        test "$(sha256sum build-support/android-v142-virtual/overlay.enc | cut -d '' '' -f 1)" = ''c71cdad2e957d59899d3ee8221c237f9e59c7930c0ca31fb7b280b31ca46315e''
 
-        test "$(sha256sum build-support/android-v142-virtual/overlay-key-wrapped.bin | cut -d '' '' -f 1)" = ''6ff90f55e749a3e60263b005cab957c1b105e70ed94a17e406b638c71d40fbe1''
+        test "$(sha256sum build-support/android-v142-virtual/overlay-key-wrapped.bin | cut -d '' '' -f 1)" = ''2ffe30a2450cc33588b2d49c0e221f5a2897e0aa270e737c083f652a0e8788ad''
 
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v142-virtual/overlay-key-wrapped.bin
         "$RUNNER_TEMP/pt-v142-virtual.key"
@@ -152,7 +152,7 @@ jobs:
 
         rm -f "$RUNNER_TEMP/pt-v142-virtual.key"
 
-        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d '' '' -f 1)" = ''40b5e3a682334982dec30f3866a3381e524e1a414e1776955dc7ea88ca1a971d''
+        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d '' '' -f 1)" = ''4d3459738e53edae6626a221fa764014e10d724e869fa1e8d7e50d26b3108e68''
 
         '
     - name: Extract Android project
@@ -402,28 +402,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
     - name: Prepare network-disabled synthetic account fixture
       working-directory: source/PharmaTop-Learning
-      run: "set -euo pipefail\npython3 tests/maestro/fixture.py .\npython3 - . <<'PY_FIXTURE'\nfrom pathlib import Path\n\
-        import sys\nbase=Path(sys.argv[1])\n# Extend exact pre-existing network-disabled testing fixture only.\np=base/'app/src/main/java/co/pharmatop/learning/PharmaAuth.java'\n\
-        s=p.read_text()\ndef once(a,b):\n global s\n assert s.count(a)==1,a\n s=s.replace(a,b,1)\nonce('    private boolean\
-        \ qaSignedIn=false;', '''    private boolean qaSignedIn=false,qaRegister=false,qaFirstPassword=false,qaCancelPending=false;''')\n\
-        once('        if(\"login\".equals(action))qaSignedIn=true;', '''        if(\"login\".equals(action))qaSignedIn=true;\n\
-        \        if(\"google\".equals(action)){qaSignedIn=true;qaRegister=true;qaFirstPassword=true;qaCancelPending=false;}\n\
-        \        if(\"firstGooglePassword\".equals(action)){\n            if(!qaRegister||!qaFirstPassword||!\"FixtureTest12345\"\
-        .equals(m.optString(\"password\"))){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid password\"\
-        ));return;}\n            qaFirstPassword=false;\n        }\n        if(\"profile\".equals(action)){\n            if(!qaRegister||qaFirstPassword||m.optString(\"\
-        name\").length()<2||!m.isNull(\"ageBand\")){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid\
-        \ profile\"));return;}\n            qaRegister=false;\n        }\n        if(\"cancelSubscriptionRequest\".equals(action)){\n\
-        \            if(!qaSignedIn||qaRegister||qaCancelPending){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"\
-        Synthetic invalid cancellation\"));return;}\n            qaCancelPending=true;\n        }''')\nonce('        if(\"\
-        logout\".equals(action))qaSignedIn=false;', '''        if(\"logout\".equals(action)){qaSignedIn=false;qaRegister=false;qaFirstPassword=false;qaCancelPending=false;}''')\n\
-        once('\"plan\",\"plus\",\"name\",\"QA Student\",\"email\",\"fixture@example.invalid\",\"passwordSetup\",\"set\",\"\
-        hearts\",', '''\"plan\",qaRegister?\"registration_required\":\"plus\",\"googlePasswordRequired\",qaFirstPassword,\"\
-        cancellationAvailable\",!qaRegister,\"cancellationPending\",qaCancelPending,\"name\",\"QA Student\",\"email\",\"fixture@example.invalid\"\
-        ,\"passwordSetup\",qaFirstPassword?\"\":\"set\",\"hearts\",''')\np.write_text(s)\nmanifest=(base/'app/src/main/AndroidManifest.xml').read_text()\n\
-        assert 'android.permission.INTERNET' not in manifest\nprint('Synthetic account fixture added; network permission absent.')\n\
-        PY_FIXTURE\ncp \"$RUNNER_TEMP/pt-settings/google-account.yaml\" tests/maestro/03-google-account.yaml\nrm -rf \"$RUNNER_TEMP/pt-settings\"\
-        \ngradle --no-daemon :app:assembleDebug\ntest -s app/build/outputs/apk/debug/app-debug.apk\ngradle --stop || true\n\
-        free -m"
+      run: "set -euo pipefail\npython3 tests/maestro/fixture.py .\npython3 - . <<'PY_FIXTURE'\nfrom pathlib import Path\nimport sys\nbase=Path(sys.argv[1])\n# Extend exact pre-existing network-disabled testing fixture only.\np=base/'app/src/main/java/co/pharmatop/learning/PharmaAuth.java'\ns=p.read_text()\ndef once(a,b):\n global s\n assert s.count(a)==1,a\n s=s.replace(a,b,1)\nonce('    private boolean qaSignedIn=false;', '''    private boolean qaSignedIn=false,qaRegister=false,qaFirstPassword=false,qaCancelPending=false;''')\nonce('        if(\"login\".equals(action))qaSignedIn=true;', '''        if(\"login\".equals(action))qaSignedIn=true;\n        if(\"google\".equals(action)){qaSignedIn=true;qaRegister=true;qaFirstPassword=true;qaCancelPending=false;}\n        if(\"firstGooglePassword\".equals(action)){\n            if(!qaRegister||!qaFirstPassword||!\"FixtureTest12345\".equals(m.optString(\"password\"))){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid password\"));return;}\n            qaFirstPassword=false;\n        }\n        if(\"profile\".equals(action)){\n            if(!qaRegister||qaFirstPassword||m.optString(\"name\").length()<2||!m.isNull(\"ageBand\")){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid profile\"));return;}\n            qaRegister=false;\n        }\n        if(\"cancelSubscriptionRequest\".equals(action)){\n            if(!qaSignedIn||qaRegister||qaCancelPending){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid cancellation\"));return;}\n            qaCancelPending=true;\n        }''')\nonce('        if(\"logout\".equals(action))qaSignedIn=false;', '''        if(\"logout\".equals(action)){qaSignedIn=false;qaRegister=false;qaFirstPassword=false;qaCancelPending=false;}''')\nonce('\"plan\",\"plus\",\"name\",\"QA Student\",\"email\",\"fixture@example.invalid\",\"passwordSetup\",\"set\",\"hearts\",', '''\"plan\",qaRegister?\"registration_required\":\"plus\",\"googlePasswordRequired\",qaFirstPassword,\"cancellationAvailable\",!qaRegister,\"cancellationPending\",qaCancelPending,\"name\",\"QA Student\",\"email\",\"fixture@example.invalid\",\"passwordSetup\",qaFirstPassword?\"\":\"set\",\"hearts\",''')\np.write_text(s)\nmanifest=(base/'app/src/main/AndroidManifest.xml').read_text()\nassert 'android.permission.INTERNET' not in manifest\nprint('Synthetic account fixture added; network permission absent.')\nPY_FIXTURE\ncp \"$RUNNER_TEMP/pt-settings/google-account.yaml\" tests/maestro/03-google-account.yaml\nrm -rf \"$RUNNER_TEMP/pt-settings\"\npython3 \"$RUNNER_TEMP/pt-v142-virtual/debug_fixture.py\" .\nnode --check app/src/main/assets/account.js\ngradle --no-daemon :app:assembleDebug\ntest -s app/build/outputs/apk/debug/app-debug.apk\ngradle --stop || true\nfree -m"
     - name: Install Maestro CLI
       run: 'set -euo pipefail
 
@@ -538,7 +517,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v142-Final-Visual-${{ matrix.profile }}
+        name: PharmaTop-v142-Retry-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
@@ -567,7 +546,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v142-Final-Signed-Private
+        name: PharmaTop-v142-Retry-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
