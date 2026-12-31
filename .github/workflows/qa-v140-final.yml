@@ -111,12 +111,12 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v149.key" build-support/android-v149-context-motion/overlay.enc "$RUNNER_TEMP/pt-v149.zip"
         rm -f "$RUNNER_TEMP/pt-v149.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v149.zip" | cut -d ' ' -f 1)" = '2751e6295befa3054864388388c0ecbbe67e4291e8ebe5c79113376463b69719'
-        test "$(sha256sum build-support/android-v150-journey/overlay.enc | cut -d ' ' -f 1)" = 'a6ea4a7cd922e3d8ac608552161c5a4dee820d3e36011d729e831a652658d29f'
-        test "$(sha256sum build-support/android-v150-journey/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = 'dc7d4d31e90d7d8c37f0dfda3def55d6cd0e225b8bff4cd146833c3fb37345f1'
+        test "$(sha256sum build-support/android-v150-journey/overlay.enc | cut -d ' ' -f 1)" = '0ac8407dffe31d4141a4a8512dad4ae1a16bd2d6f2bd6a117306f16529ed497d'
+        test "$(sha256sum build-support/android-v150-journey/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '1815f035786760126395cbdf9172d0e920e341a02cb864528ad250e50aca1154'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v150-journey/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v150.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v150.key" build-support/android-v150-journey/overlay.enc "$RUNNER_TEMP/pt-v150.zip"
         rm -f "$RUNNER_TEMP/pt-v150.key"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v150.zip" | cut -d ' ' -f 1)" = '0ff473e5b240e2af6dc8fa77e94a37be1e7a3a9ad45f23aa98db2b92a8eeb4a3'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v150.zip" | cut -d ' ' -f 1)" = '6cd9ed0eb22a613235cd57edf45bfffb294f6ef22bb6aeddb3c41779faec857a'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
