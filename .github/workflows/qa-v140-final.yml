@@ -80,12 +80,12 @@ jobs:
         rm -f "$RUNNER_TEMP/pt-v141.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v141.zip" | cut -d ' ' -f 1)" = 'a98525b9d9497e95a4d7c46b8fdbc8693dfcf6168c20b6071d60aea6a3552d51'
 
-        test "$(sha256sum build-support/android-v143-account-media/overlay.enc | cut -d ' ' -f 1)" = '77497af4fb62f05f52bf8938f207f947555f46bc1a943a5b12533f3de51b7c40'
-        test "$(sha256sum build-support/android-v143-account-media/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = 'a1a1ed84ce1ccbeba582bdfe6ba91ed00c595def4ad0e5fe2849077e8f9541a1'
+        test "$(sha256sum build-support/android-v143-account-media/overlay.enc | cut -d ' ' -f 1)" = '511d9a84c4741cb98b276ee12e370213373082bd98a303d023d9a53553aef9a9'
+        test "$(sha256sum build-support/android-v143-account-media/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '2bb98cfa56d684fff2d28e9be44a8c4e5708c30385ac2af1c4aa242d77300855'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v143-account-media/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v142-virtual.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v142-virtual.key" build-support/android-v143-account-media/overlay.enc "$RUNNER_TEMP/pt-v142-virtual.zip"
         rm -f "$RUNNER_TEMP/pt-v142-virtual.key"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d ' ' -f 1)" = 'f3c538e3bc0e6d45f47734b15750da1cc4cdae5cc6dda073b70e7a50cfd5fc29'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d ' ' -f 1)" = '14c281b4a0e8cf5304879313f5f289248c74aa17f2299675da33886fd48492be'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -547,7 +547,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v143-Email-Media-Visual-${{ matrix.profile }}
+        name: PharmaTop-v143-ScannerFixed-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
@@ -566,7 +566,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v143-Email-Media-Signed-Private
+        name: PharmaTop-v143-ScannerFixed-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
