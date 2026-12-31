@@ -1,4 +1,4 @@
-name: PharmaTop Android 1.4.0 integrated UI QA
+name: PharmaTop Android 1.4.1 motion and Media QA
 'on':
   workflow_dispatch: {}
   push:
@@ -111,6 +111,19 @@ jobs:
 
         test "$(sha256sum "$RUNNER_TEMP/pt-v140.zip" | cut -d '' '' -f 1)" = ''d43090bacfd55a863bf94ee192ba8319dd7af8f869d55ffc2f2fa7dffcfb9027''
 
+
+        test "$(sha256sum build-support/android-v141-ui/overlay.enc | cut -d '' '' -f 1)" = ''afe0da22745fb4c8672b48a4606dcf8030af2b15287d2e93b687a35c599c8c21''
+
+        test "$(sha256sum build-support/android-v141-ui/overlay-key-wrapped.bin | cut -d '' '' -f 1)" = ''f475ccd6116e5c893c51f46ae1add0ce266fca43ce9ae4b458fd2cad3b056b1d''
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v141-ui/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v141.key"
+
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v141.key" build-support/android-v141-ui/overlay.enc "$RUNNER_TEMP/pt-v141.zip"
+
+        rm -f "$RUNNER_TEMP/pt-v141.key"
+
+        test "$(sha256sum "$RUNNER_TEMP/pt-v141.zip" | cut -d '' '' -f 1)" = ''52d67b8c3616863c0d42703921c4a3c7cafcd587664ff6ced5e4de0954860474''
+
         '
     - name: Extract Android project
       run: 'unzip -q PharmaTop_Learning_Source.zip -d source
@@ -188,7 +201,8 @@ jobs:
         assert s.count(\"const sandbox={URL,Date,decodeURIComponent,document:{getElementById:get,createElement:t=>new El(t)},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},screen:'path',show:()=>{}};sandbox.window={ptAccountUid:'a',scrollY:0,scrollTo(){},ptAccountCommand:a=>{requests.push(a);return true;}};vm.createContext(sandbox);vm.runInContext(read('display-text-v104.js'),sandbox);vm.runInContext(read('notifications.js'),sandbox);const w=sandbox.window;assert.equal(get('inboxRows').children[0].children[0].textContent,'private A');\")==1\ns=s.replace(\"const sandbox={URL,Date,decodeURIComponent,document:{getElementById:get,createElement:t=>new El(t)},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},screen:'path',show:()=>{}};sandbox.window={ptAccountUid:'a',scrollY:0,scrollTo(){},ptAccountCommand:a=>{requests.push(a);return true;}};vm.createContext(sandbox);vm.runInContext(read('display-text-v104.js'),sandbox);vm.runInContext(read('notifications.js'),sandbox);const\
         \ w=sandbox.window;assert.equal(get('inboxRows').children[0].children[0].textContent,'private A');\",\"const sandbox={URL,Date,decodeURIComponent,document:{getElementById:get,createElement:t=>new El(t)},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},screen:'path',show:()=>{}};sandbox.window={ptAccountUid:'a',scrollY:0,scrollTo(){},ptAccountCommand:(a,p)=>{requests.push({a,p});return true;}};vm.createContext(sandbox);vm.runInContext(read('display-text-v104.js'),sandbox);vm.runInContext(read('notifications.js'),sandbox);const w=sandbox.window;assert.equal(get('inboxRows').children[0].children[0].textContent,'private A');\")\nassert s.count(\"w.ptAccountUid='b';w.ptInboxAccountChanged();assert.equal(get('inboxRows').children[0].tag,'p');w.ptInboxEvent({type:'inbox',uid:'a',rows:[row('a2','late A')]});assert.equal(get('inboxRows').children[0].tag,'p');\")==1\ns=s.replace(\"w.ptAccountUid='b';w.ptInboxAccountChanged();assert.equal(get('inboxRows').children[0].tag,'p');w.ptInboxEvent({type:'inbox',uid:'a',rows:[row('a2','late\
         \ A')]});assert.equal(get('inboxRows').children[0].tag,'p');\",\"const aRequest=requests.at(-1).p;w.ptAccountUid='b';w.ptInboxAccountChanged();w.ptRefreshInbox(true);const bRequest=requests.at(-1).p;assert.equal(bRequest.uid,'b');assert.notEqual(bRequest.requestId,aRequest.requestId);assert.equal(get('inboxRows').children[0].tag,'p');w.ptInboxEvent({type:'inbox',uid:'a',requestId:aRequest.requestId,rows:[row('a2','late A')]});assert.equal(get('inboxRows').children[0].tag,'p');w.ptInboxEvent({type:'inbox',uid:'b',requestId:aRequest.requestId,rows:[row('b0','stale B')]});assert.equal(get('inboxRows').children[0].tag,'p');\")\nassert s.count(\"w.ptInboxEvent({type:'inbox',uid:'b',rows:[row('b1','B',{image_url:'https://ldjhohgzrrawbnigzlyg.supabase.co/storage/v1/object/public/notification-images/a.png?token=secret',link_url:'javascript:alert(1)'})]});let card=get('inboxRows').children[0];card.children.find(x=>x.tag==='button').onclick();card=get('inboxRows').children[0];assert(!card.children.some(x=>['a','img'].includes(x.tag)));\"\
-        )==1\ns=s.replace(\"w.ptInboxEvent({type:'inbox',uid:'b',rows:[row('b1','B',{image_url:'https://ldjhohgzrrawbnigzlyg.supabase.co/storage/v1/object/public/notification-images/a.png?token=secret',link_url:'javascript:alert(1)'})]});let card=get('inboxRows').children[0];card.children.find(x=>x.tag==='button').onclick();card=get('inboxRows').children[0];assert(!card.children.some(x=>['a','img'].includes(x.tag)));\",\"sandbox.screen='notifications';w.ptInboxEvent({type:'inbox',uid:'b',requestId:bRequest.requestId,rows:[row('b1','B',{image_url:'https://ldjhohgzrrawbnigzlyg.supabase.co/storage/v1/object/public/notification-images/a.png?token=secret',link_url:'javascript:alert(1)'})]});let card=get('inboxRows').children[0];card.children.find(x=>x.tag==='button').onclick();card=get('inboxRows').children[0];assert.equal(card.children[0].textContent,'B');const unsafe=x=>['a','img'].includes(x.tag)||x.children.some(unsafe);assert(!unsafe(card));\")\np.write_text(s)\nPY_REQUEST_TEST\n"
+        )==1\ns=s.replace(\"w.ptInboxEvent({type:'inbox',uid:'b',rows:[row('b1','B',{image_url:'https://ldjhohgzrrawbnigzlyg.supabase.co/storage/v1/object/public/notification-images/a.png?token=secret',link_url:'javascript:alert(1)'})]});let card=get('inboxRows').children[0];card.children.find(x=>x.tag==='button').onclick();card=get('inboxRows').children[0];assert(!card.children.some(x=>['a','img'].includes(x.tag)));\",\"sandbox.screen='notifications';w.ptInboxEvent({type:'inbox',uid:'b',requestId:bRequest.requestId,rows:[row('b1','B',{image_url:'https://ldjhohgzrrawbnigzlyg.supabase.co/storage/v1/object/public/notification-images/a.png?token=secret',link_url:'javascript:alert(1)'})]});let card=get('inboxRows').children[0];card.children.find(x=>x.tag==='button').onclick();card=get('inboxRows').children[0];assert.equal(card.children[0].textContent,'B');const unsafe=x=>['a','img'].includes(x.tag)||x.children.some(unsafe);assert(!unsafe(card));\")\np.write_text(s)\nPY_REQUEST_TEST\n\nmkdir\
+        \ -p \"$RUNNER_TEMP/pt-v141\"\nunzip -q \"$RUNNER_TEMP/pt-v141.zip\" -d \"$RUNNER_TEMP/pt-v141\"\npython3 \"$RUNNER_TEMP/pt-v141/apply.py\" \"$S\"\ncp \"$RUNNER_TEMP/pt-v141/06-media-menu.yaml\" \"$S/tests/maestro/06-media-menu.yaml\"\ncp \"$RUNNER_TEMP/pt-v141/07-motion-visual.yaml\" \"$S/tests/maestro/07-motion-visual.yaml\"\nnode --check \"$S/app/src/main/assets/pharmy-new/companion.js\"\nnode --check \"$S/app/src/main/assets/pharmy-new/pharmy-renderer.js\"\nnode --check \"$S/app/src/main/assets/pt-hub/tab-glass.js\"\n"
     - name: Check new account and XP rules plus unrelated regression
       working-directory: source/PharmaTop-Learning
       run: 'set -euo pipefail
@@ -284,7 +298,7 @@ jobs:
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: "set -euo pipefail\numask 077\n\nKEYSTORE=\"$RUNNER_TEMP/PharmaTop-Learning.jks\"\ntrap 'rm -f \"$KEYSTORE\"' EXIT\n\nprintf '%s' \"$KEYSTORE_BASE64\" | base64 --decode > \"$KEYSTORE\"\n\nTOOLS=\"$ANDROID_HOME/build-tools/35.0.0\"\nAPK=\"source/PharmaTop-Learning/app/build/outputs/apk/release/app-release-unsigned.apk\"\n\n\"$TOOLS/zipalign\" -P 16 -f 4 \"$APK\" \"$RUNNER_TEMP/aligned.apk\"\n\n\"$TOOLS/apksigner\" sign \\\n  --ks \"$KEYSTORE\" \\\n  --ks-key-alias \"$KEY_ALIAS\" \\\n  --ks-pass env:KEYSTORE_PASSWORD \\\n  --key-pass env:KEY_PASSWORD \\\n  --out PharmaTop-Learning.apk \\\n  \"$RUNNER_TEMP/aligned.apk\"\n\n\"$TOOLS/apksigner\" verify --verbose --print-certs PharmaTop-Learning.apk | tee \"$RUNNER_TEMP/signer.txt\"\npython3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk\ngrep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' \"$RUNNER_TEMP/signer.txt\"\n\"$TOOLS/aapt\" dump badging PharmaTop-Learning.apk | grep\
-        \ -F \"package: name='co.pharmatop.learning' versionCode='110' versionName='1.4.0'\"\n"
+        \ -F \"package: name='co.pharmatop.learning' versionCode='111' versionName='1.4.1'\"\n"
       if: matrix.profile == 'pixel_2'
     - name: Prepare network-disabled synthetic account fixture
       working-directory: source/PharmaTop-Learning
@@ -319,9 +333,10 @@ jobs:
         '
     - name: Prepare isolated emulator script
       run: "cat > \"$RUNNER_TEMP/pt-new-qa.sh\" <<'QA_RUN'\nset -euo pipefail\nadb wait-for-device\nadb shell svc wifi disable || true\nadb shell svc data disable || true\nif [ -f PharmaTop-Learning.apk ]; then\n  adb install --no-incremental -r PharmaTop-Learning.apk\n  maestro test --format junit --output \"$RUNNER_TEMP/qa-release.xml\" source/PharmaTop-Learning/tests/maestro/01-release.yaml\n  adb uninstall co.pharmatop.learning\nfi\nadb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk\noverall=0\nfor spec in \"$PT_QA_SPEC\"; do\n  size=\"${spec%:*}\"; density=\"${spec#*:}\"\n  free -m\n  adb shell wm size \"$size\"\n  adb shell wm density \"$density\"\n  adb shell input keyevent 82 || true\n  echo \"Test configuration $spec\"\n  set +e\n  maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-debug\" source/PharmaTop-Learning/tests/maestro/03-google-account.yaml\n  code=$?\n  if [ \"\
-        $code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}-more.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-more-debug\" source/PharmaTop-Learning/tests/maestro/04-more-sheet.yaml\n    code=$?\n  fi\n  if [ \"$code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}-pharmy.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-pharmy-debug\" source/PharmaTop-Learning/tests/maestro/05-pharmy.yaml\n    code=$?\n  fi\n  set -e\n  echo \"Maestro exit for $size: $code\"\n  if [ \"$code\" -ne 0 ]; then\n    overall=1\n    python3 - \"$RUNNER_TEMP/qa-${size}.xml\" <<'PY_DIAG'\nfrom pathlib import Path\nimport sys,xml.etree.ElementTree as ET\np=Path(sys.argv[1])\nif p.exists():\n root=ET.parse(p).getroot()\n for t in root.iter('testcase'):\n  print('Test:',t.attrib.get('name',''), 'duration:',t.attrib.get('time',''))\n  for f in list(t.findall('failure'))+list(t.findall('error')):\n   print('Failure:',(f.attrib.get('message','')+'\\\
-        n'+(f.text or ''))[:4000])\nelse:print('JUnit result was not created')\nPY_DIAG\n    adb shell uiautomator dump /sdcard/ptqa.xml >/dev/null 2>&1 || true\n    adb pull /sdcard/ptqa.xml \"$RUNNER_TEMP/ptqa.xml\" >/dev/null 2>&1 || true\n    python3 - \"$RUNNER_TEMP/ptqa.xml\" <<'PT_UI'\nimport sys,os,xml.etree.ElementTree as ET\nif os.path.exists(sys.argv[1]):\n for n in ET.parse(sys.argv[1]).getroot().iter(\"node\"):\n  i=n.get(\"resource-id\",\"\")\n  if any(x in i for x in (\"ptFirstPassword\",\"ptFirstGooglePassword\",\"authState\",\"profileName\",\"saveProfile\",\"ptAgeBand\",\"ptCancel\")):print(\"QA node\",i,n.get(\"bounds\"),n.get(\"focused\"))\nPT_UI\n    find \"$RUNNER_TEMP/qa-${size}-debug\" -maxdepth 2 -type f -printf '%f\\n' | head -20 || true\n    mkdir -p \"$RUNNER_TEMP/pt-small-diagnostics\"\n    adb exec-out screencap -p > \"$RUNNER_TEMP/pt-small-diagnostics/failure.png\" || true\n    test ! -f \"$RUNNER_TEMP/ptqa.xml\" || cp \"$RUNNER_TEMP/ptqa.xml\" \"$RUNNER_TEMP/pt-small-diagnostics/hierarchy.xml\"\
-        \n    cp -f \"$RUNNER_TEMP/qa-${size}.xml\" \"$RUNNER_TEMP/pt-small-diagnostics/\" || true\n    cp -f source/PharmaTop-Learning/tests/maestro/03-google-account.yaml \"$RUNNER_TEMP/pt-small-diagnostics/\" || true\n    if [ -d \"$RUNNER_TEMP/qa-${size}-debug\" ]; then cp -a \"$RUNNER_TEMP/qa-${size}-debug\" \"$RUNNER_TEMP/pt-small-diagnostics/maestro-debug\"; fi\n    set +e\n    maestro test --format junit --output \"$RUNNER_TEMP/pt-small-diagnostics/more.xml\" source/PharmaTop-Learning/tests/maestro/04-more-sheet.yaml\n    echo \"Independent small-screen More exit: $?\"\n    maestro test --format junit --output \"$RUNNER_TEMP/pt-small-diagnostics/pharmy.xml\" source/PharmaTop-Learning/tests/maestro/05-pharmy.yaml\n    echo \"Independent small-screen Pharmy exit: $?\"\n    set -e\n\n\n  fi\ndone\nadb logcat -d -s AndroidRuntime:E | tail -30 || true\nfree -m\nexit \"$overall\"\nQA_RUN\nchmod +x \"$RUNNER_TEMP/pt-new-qa.sh\""
+        $code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}-more.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-more-debug\" source/PharmaTop-Learning/tests/maestro/04-more-sheet.yaml\n    code=$?\n  fi\n  if [ \"$code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}-pharmy.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-pharmy-debug\" source/PharmaTop-Learning/tests/maestro/05-pharmy.yaml\n    code=$?\n  fi\n  if [ \"$code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}-media.xml\" source/PharmaTop-Learning/tests/maestro/06-media-menu.yaml\n    code=$?\n  fi\n  # Record real animation on the synthetic network-disabled APK, with system animations enabled.\n  if [ \"$code\" -eq 0 ]; then\n    adb shell settings put global window_animation_scale 1\n    adb shell settings put global transition_animation_scale 1\n    adb shell settings put global animator_duration_scale 1\n    mkdir -p\
+        \ \"$RUNNER_TEMP/pt-visual\"\n    adb shell am force-stop co.pharmatop.learning\n    adb shell rm -f /sdcard/pt-motion.mp4\n    adb shell screenrecord --bit-rate 1500000 --time-limit 30 /sdcard/pt-motion.mp4 > \"$RUNNER_TEMP/pt-visual/record.log\" 2>&1 &\n    recorder=$!\n    maestro test --format junit --output \"$RUNNER_TEMP/pt-visual/motion.xml\" source/PharmaTop-Learning/tests/maestro/07-motion-visual.yaml\n    code=$?\n    wait \"$recorder\" || true\n    adb pull /sdcard/pt-motion.mp4 \"$RUNNER_TEMP/pt-visual/Pharmy-motion-${size}.mp4\" || true\n    adb shell rm -f /sdcard/pt-motion.mp4\n  fi\n  set -e\n  echo \"Maestro exit for $size: $code\"\n  if [ \"$code\" -ne 0 ]; then\n    overall=1\n    python3 - \"$RUNNER_TEMP/qa-${size}.xml\" <<'PY_DIAG'\nfrom pathlib import Path\nimport sys,xml.etree.ElementTree as ET\np=Path(sys.argv[1])\nif p.exists():\n root=ET.parse(p).getroot()\n for t in root.iter('testcase'):\n  print('Test:',t.attrib.get('name',''), 'duration:',t.attrib.get('time',''))\n\
+        \  for f in list(t.findall('failure'))+list(t.findall('error')):\n   print('Failure:',(f.attrib.get('message','')+'\\n'+(f.text or ''))[:4000])\nelse:print('JUnit result was not created')\nPY_DIAG\n    adb shell uiautomator dump /sdcard/ptqa.xml >/dev/null 2>&1 || true\n    adb pull /sdcard/ptqa.xml \"$RUNNER_TEMP/ptqa.xml\" >/dev/null 2>&1 || true\n    python3 - \"$RUNNER_TEMP/ptqa.xml\" <<'PT_UI'\nimport sys,os,xml.etree.ElementTree as ET\nif os.path.exists(sys.argv[1]):\n for n in ET.parse(sys.argv[1]).getroot().iter(\"node\"):\n  i=n.get(\"resource-id\",\"\")\n  if any(x in i for x in (\"ptFirstPassword\",\"ptFirstGooglePassword\",\"authState\",\"profileName\",\"saveProfile\",\"ptAgeBand\",\"ptCancel\")):print(\"QA node\",i,n.get(\"bounds\"),n.get(\"focused\"))\nPT_UI\n    find \"$RUNNER_TEMP/qa-${size}-debug\" -maxdepth 2 -type f -printf '%f\\n' | head -20 || true\n  fi\ndone\nadb logcat -d -s AndroidRuntime:E | tail -30 || true\nfree -m\nexit \"$overall\"\nQA_RUN\nchmod +x\
+        \ \"$RUNNER_TEMP/pt-new-qa.sh\""
     - name: Maestro native emulator on known-compatible Android 12
       uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       env:
@@ -338,34 +353,34 @@ jobs:
         disable-linux-hw-accel: auto
         emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2 -feature -Vulkan
         script: bash "$RUNNER_TEMP/pt-new-qa.sh"
-    - name: Encrypt synthetic small-screen diagnostics
-      if: always() && matrix.profile == 'pixel_3'
+    - name: Encrypt synthetic native visual recording
+      if: always()
       run: 'set -euo pipefail
 
         umask 077
 
-        if [ ! -d "$RUNNER_TEMP/pt-small-diagnostics" ]; then exit 0; fi
+        if [ ! -d "$RUNNER_TEMP/pt-visual" ]; then exit 0; fi
 
-        mkdir -p protected-small
+        mkdir -p "$GITHUB_WORKSPACE/protected-visual"
 
-        cd "$RUNNER_TEMP/pt-small-diagnostics"
+        cd "$RUNNER_TEMP/pt-visual"
 
-        zip -qr "$RUNNER_TEMP/pt-small-diagnostics.zip" .
+        zip -qr "$RUNNER_TEMP/pt-visual.zip" .
 
         printf ''%s'' ''LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K''
         | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
 
-        openssl cms -encrypt -aes-256-gcm -binary -in "$RUNNER_TEMP/pt-small-diagnostics.zip" -outform DER -out "$GITHUB_WORKSPACE/protected-small/synthetic-diagnostics.cms" "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+        openssl cms -encrypt -aes-256-gcm -binary -in "$RUNNER_TEMP/pt-visual.zip" -outform DER -out "$GITHUB_WORKSPACE/protected-visual/visual.cms" "$RUNNER_TEMP/pt-release-recipient.crt.pem"
 
-        rm -rf "$RUNNER_TEMP/pt-small-diagnostics" "$RUNNER_TEMP/pt-small-diagnostics.zip" "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+        rm -rf "$RUNNER_TEMP/pt-visual" "$RUNNER_TEMP/pt-visual.zip" "$RUNNER_TEMP/pt-release-recipient.crt.pem"
 
         '
-    - name: Upload encrypted synthetic diagnostics
-      if: always() && matrix.profile == 'pixel_3'
+    - name: Upload encrypted visual evidence
+      if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v140-small-screen-diagnostics
-        path: protected-small/synthetic-diagnostics.cms
+        name: PharmaTop-v141-Visual-${{ matrix.profile }}
+        path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
     - name: Encrypt verified signed candidate for owner
@@ -379,9 +394,9 @@ jobs:
         printf ''%s'' ''LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K''
         | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
 
-        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.4.0.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.4.1.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem"
 
-        test -s protected-output/PharmaTop-Learning-v1.4.0.apk.cms
+        test -s protected-output/PharmaTop-Learning-v1.4.1.apk.cms
 
         sha256sum PharmaTop-Learning.apk | cut -d '' '' -f 1 > protected-output/apk-sha256.txt
 
@@ -392,7 +407,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v140-Signed-Private
+        name: PharmaTop-v141-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -408,11 +423,17 @@ jobs:
 
         rm -f "$RUNNER_TEMP/pt-v140.enc"
 
+
+        rm -rf "$RUNNER_TEMP/pt-v141" "$RUNNER_TEMP/pt-v141.zip" "$RUNNER_TEMP/pt-v141.key"
+
         '
     strategy:
       fail-fast: false
       matrix:
         include:
+        - api: 31
+          profile: pixel_2
+          spec: 720x1600:280
         - api: 31
           profile: pixel_3
           spec: 720x1280:260
