@@ -80,12 +80,12 @@ jobs:
         rm -f "$RUNNER_TEMP/pt-v141.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v141.zip" | cut -d ' ' -f 1)" = 'a98525b9d9497e95a4d7c46b8fdbc8693dfcf6168c20b6071d60aea6a3552d51'
 
-        test "$(sha256sum build-support/android-v143-account-media/overlay.enc | cut -d ' ' -f 1)" = '511d9a84c4741cb98b276ee12e370213373082bd98a303d023d9a53553aef9a9'
-        test "$(sha256sum build-support/android-v143-account-media/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '2bb98cfa56d684fff2d28e9be44a8c4e5708c30385ac2af1c4aa242d77300855'
+        test "$(sha256sum build-support/android-v143-account-media/overlay.enc | cut -d ' ' -f 1)" = 'b474e17b893f1f43ce91d09521ee06d17c1f248d76212b155aa37909039d2fb4'
+        test "$(sha256sum build-support/android-v143-account-media/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '309da544142e75a4554aa7c04d220052b42eb5dc335c37c02c8c3208da4e2293'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v143-account-media/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v142-virtual.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v142-virtual.key" build-support/android-v143-account-media/overlay.enc "$RUNNER_TEMP/pt-v142-virtual.zip"
         rm -f "$RUNNER_TEMP/pt-v142-virtual.key"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d ' ' -f 1)" = '14c281b4a0e8cf5304879313f5f289248c74aa17f2299675da33886fd48492be'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d ' ' -f 1)" = 'e29de87984fee6be49f8e6fdc5f23b59fd3bac27477a7da8629d0bbf40e25739'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -482,6 +482,7 @@ jobs:
             adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/early-failure.png" || true
             adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/pt-visual/anr-events.txt" || true
             adb logcat -d -s ActivityManager:E AndroidRuntime:E > "$RUNNER_TEMP/pt-visual/runtime-errors.txt" || true
+            adb logcat -d -s PTQAMedia > "$RUNNER_TEMP/pt-visual/media-fixture-log.txt" || true
             adb shell dumpsys activity lastanr > "$RUNNER_TEMP/pt-visual/last-anr.txt" || true
             adb shell uiautomator dump /sdcard/ptfail.xml >/dev/null 2>&1 || true
             adb pull /sdcard/ptfail.xml "$RUNNER_TEMP/pt-visual/failed-ui.xml" >/dev/null 2>&1 || true
@@ -547,7 +548,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v143-ScannerFixed-Visual-${{ matrix.profile }}
+        name: PharmaTop-v143-FixtureFixed-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
@@ -566,7 +567,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v143-ScannerFixed-Signed-Private
+        name: PharmaTop-v143-FixtureFixed-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
