@@ -140,9 +140,9 @@ jobs:
         test "$(sha256sum "$RUNNER_TEMP/pt-v141.zip" | cut -d '' '' -f 1)" = ''a98525b9d9497e95a4d7c46b8fdbc8693dfcf6168c20b6071d60aea6a3552d51''
 
 
-        test "$(sha256sum build-support/android-v142-virtual/overlay.enc | cut -d '' '' -f 1)" = ''11d4af4386dda240d5a8aa3085fc5d34bc6ceba7d6f2a2cf57823cb7af8e1764''
+        test "$(sha256sum build-support/android-v142-virtual/overlay.enc | cut -d '' '' -f 1)" = ''516f55c1016d1d713336aae32770b3561bab43151986fc9e5b1cc572e21eaf5d''
 
-        test "$(sha256sum build-support/android-v142-virtual/overlay-key-wrapped.bin | cut -d '' '' -f 1)" = ''66e9399aecd2bd144aba386d17c2bc6f953f4fac2b9309c26479c3b197244f5d''
+        test "$(sha256sum build-support/android-v142-virtual/overlay-key-wrapped.bin | cut -d '' '' -f 1)" = ''6437d8ff206086a4d0bab26cd80578bbaaaa6886ca934106a4223bc847fb8bad''
 
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v142-virtual/overlay-key-wrapped.bin
         "$RUNNER_TEMP/pt-v142-virtual.key"
@@ -152,7 +152,7 @@ jobs:
 
         rm -f "$RUNNER_TEMP/pt-v142-virtual.key"
 
-        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d '' '' -f 1)" = ''ed4d7f8bd86bad422dc5645f3283caa022db50ab066ce92e831f11a107da8f1f''
+        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d '' '' -f 1)" = ''aac1f38aa71391f2f324b55d8275e71c746edddcdea1e4f407e4db24fe5dc06a''
 
         '
     - name: Extract Android project
@@ -402,7 +402,51 @@ jobs:
       if: matrix.profile == 'pixel_2'
     - name: Prepare network-disabled synthetic account fixture
       working-directory: source/PharmaTop-Learning
-      run: "set -euo pipefail\npython3 tests/maestro/fixture.py .\npython3 - . <<'PY_FIXTURE'\nfrom pathlib import Path\nimport sys\nbase=Path(sys.argv[1])\n# Extend exact pre-existing network-disabled testing fixture only.\np=base/'app/src/main/java/co/pharmatop/learning/PharmaAuth.java'\ns=p.read_text()\ndef once(a,b):\n global s\n assert s.count(a)==1,a\n s=s.replace(a,b,1)\nonce('    private boolean qaSignedIn=false;', '''    private boolean qaSignedIn=false,qaRegister=false,qaFirstPassword=false,qaCancelPending=false;''')\nonce('        if(\"login\".equals(action))qaSignedIn=true;', '''        if(\"login\".equals(action))qaSignedIn=true;\n        if(\"google\".equals(action)){qaSignedIn=true;qaRegister=true;qaFirstPassword=true;qaCancelPending=false;}\n        if(\"firstGooglePassword\".equals(action)){\n            if(!qaRegister||!qaFirstPassword||!\"FixtureTest12345\".equals(m.optString(\"password\"))){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid password\"));return;}\n            qaFirstPassword=false;\n        }\n        if(\"profile\".equals(action)){\n            if(!qaRegister||qaFirstPassword||m.optString(\"name\").length()<2||!m.isNull(\"ageBand\")){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid profile\"));return;}\n            qaRegister=false;\n        }\n        if(\"cancelSubscriptionRequest\".equals(action)){\n            if(!qaSignedIn||qaRegister||qaCancelPending){send(obj(\"type\",\"error\",\"action\",action,\"note\",\"Synthetic invalid cancellation\"));return;}\n            qaCancelPending=true;\n        }''')\nonce('        if(\"logout\".equals(action))qaSignedIn=false;', '''        if(\"logout\".equals(action)){qaSignedIn=false;qaRegister=false;qaFirstPassword=false;qaCancelPending=false;}''')\nonce('\"plan\",\"plus\",\"name\",\"QA Student\",\"email\",\"fixture@example.invalid\",\"passwordSetup\",\"set\",\"hearts\",', '''\"plan\",qaRegister?\"registration_required\":\"plus\",\"googlePasswordRequired\",qaFirstPassword,\"cancellationAvailable\",!qaRegister,\"cancellationPending\",qaCancelPending,\"name\",\"QA Student\",\"email\",\"fixture@example.invalid\",\"passwordSetup\",qaFirstPassword?\"\":\"set\",\"hearts\",''')\np.write_text(s)\nmanifest=(base/'app/src/main/AndroidManifest.xml').read_text()\nassert 'android.permission.INTERNET' not in manifest\nprint('Synthetic account fixture added; network permission absent.')\nPY_FIXTURE\ncp \"$RUNNER_TEMP/pt-settings/google-account.yaml\" tests/maestro/03-google-account.yaml\nrm -rf \"$RUNNER_TEMP/pt-settings\"\npython3 \"$RUNNER_TEMP/pt-v142-virtual/debug_fixture.py\" .\nnode --check app/src/main/assets/account.js\ngradle --no-daemon :app:assembleDebug\ntest -s app/build/outputs/apk/debug/app-debug.apk\ngradle --stop || true\nfree -m"
+      run: |
+        set -euo pipefail
+        python3 tests/maestro/fixture.py .
+        python3 - . <<'PY_FIXTURE'
+        from pathlib import Path
+        import sys
+        base=Path(sys.argv[1])
+        # Extend exact pre-existing network-disabled testing fixture only.
+        p=base/'app/src/main/java/co/pharmatop/learning/PharmaAuth.java'
+        s=p.read_text()
+        def once(a,b):
+         global s
+         assert s.count(a)==1,a
+         s=s.replace(a,b,1)
+        once('    private boolean qaSignedIn=false;', '''    private boolean qaSignedIn=false,qaRegister=false,qaFirstPassword=false,qaCancelPending=false;''')
+        once('        if("login".equals(action))qaSignedIn=true;', '''        if("login".equals(action))qaSignedIn=true;
+                if("google".equals(action)){qaSignedIn=true;qaRegister=true;qaFirstPassword=true;qaCancelPending=false;}
+                if("firstGooglePassword".equals(action)){
+                    if(!qaRegister||!qaFirstPassword||!"FixtureTest12345".equals(m.optString("password"))){send(obj("type","error","action",action,"note","Synthetic invalid password"));return;}
+                    qaFirstPassword=false;
+                }
+                if("profile".equals(action)){
+                    if(!qaRegister||qaFirstPassword||m.optString("name").length()<2||!m.isNull("ageBand")){send(obj("type","error","action",action,"note","Synthetic invalid profile"));return;}
+                    qaRegister=false;
+                }
+                if("cancelSubscriptionRequest".equals(action)){
+                    if(!qaSignedIn||qaRegister||qaCancelPending){send(obj("type","error","action",action,"note","Synthetic invalid cancellation"));return;}
+                    qaCancelPending=true;
+                }''')
+        once('        if("logout".equals(action))qaSignedIn=false;', '''        if("logout".equals(action)){qaSignedIn=false;qaRegister=false;qaFirstPassword=false;qaCancelPending=false;}''')
+        once('"plan","plus","name","QA Student","email","fixture@example.invalid","passwordSetup","set","hearts",', '''"plan",qaRegister?"registration_required":"plus","googlePasswordRequired",qaFirstPassword,"cancellationAvailable",!qaRegister,"cancellationPending",qaCancelPending,"name","QA Student","email","fixture@example.invalid","passwordSetup",qaFirstPassword?"":"set","hearts",''')
+        p.write_text(s)
+        manifest=(base/'app/src/main/AndroidManifest.xml').read_text()
+        assert 'android.permission.INTERNET' not in manifest
+        print('Synthetic account fixture added; network permission absent.')
+        PY_FIXTURE
+        cp "$RUNNER_TEMP/pt-settings/google-account.yaml" tests/maestro/03-google-account.yaml
+        rm -rf "$RUNNER_TEMP/pt-settings"
+        python3 "$RUNNER_TEMP/pt-v142-virtual/debug_fixture.py" .
+        cp "$RUNNER_TEMP/pt-v142-virtual/native_virtual.py" tests/maestro/native_virtual.py
+        node --check app/src/main/assets/account.js
+        gradle --no-daemon :app:assembleDebug
+        test -s app/build/outputs/apk/debug/app-debug.apk
+        gradle --stop || true
+        free -m
     - name: Install Maestro CLI
       run: 'set -euo pipefail
 
@@ -431,7 +475,121 @@ jobs:
 
         '
     - name: Prepare isolated emulator script
-      run: "cat > \"$RUNNER_TEMP/pt-new-qa.sh\" <<'QA_RUN'\nset -euo pipefail\nadb wait-for-device\nadb shell settings put global window_animation_scale 0\nadb shell settings put global transition_animation_scale 0\nadb shell settings put global animator_duration_scale 0\nmkdir -p \"$RUNNER_TEMP/pt-visual\"\nadb shell svc wifi disable || true\nadb shell svc data disable || true\nif [ -f PharmaTop-Learning.apk ]; then\n  adb install --no-incremental -r PharmaTop-Learning.apk\n  if ! maestro test --format junit --output \"$RUNNER_TEMP/qa-release.xml\" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then\n    if grep -q 'DeviceServerDiedException' \"$RUNNER_TEMP/qa-release.xml\"; then\n      echo \"Retrying release flow once after emulator transport loss\"\n      adb wait-for-device; sleep 8\n      if ! maestro test --format junit --output \"$RUNNER_TEMP/qa-release.xml\" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then adb exec-out screencap -p > \"$RUNNER_TEMP/pt-visual/release-failure.png\" || true; cp \"$RUNNER_TEMP/qa-release.xml\" \"$RUNNER_TEMP/pt-visual/\" || true; exit 1; fi\n    else\n      adb exec-out screencap -p > \"$RUNNER_TEMP/pt-visual/release-failure.png\" || true\n      cp \"$RUNNER_TEMP/qa-release.xml\" \"$RUNNER_TEMP/pt-visual/\" || true\n      exit 1\n    fi\n  fi\n  adb uninstall co.pharmatop.learning\nfi\nadb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk\noverall=0\nfor spec in \"$PT_QA_SPEC\"; do\n  size=\"${spec%:*}\"; density=\"${spec#*:}\"\n  free -m\n  adb shell wm size \"$size\"\n  adb shell wm density \"$density\"\n  adb shell input keyevent 82 || true\n  echo \"Test configuration $spec\"\n  set +e\n  maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-debug\" source/PharmaTop-Learning/tests/maestro/03-google-account.yaml\n  code=$?\n  if [ \"$code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}-more.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-more-debug\" source/PharmaTop-Learning/tests/maestro/04-more-sheet.yaml\n    code=$?\n  fi\n  if [ \"$code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}-pharmy.xml\" --debug-output \"$RUNNER_TEMP/qa-${size}-pharmy-debug\" source/PharmaTop-Learning/tests/maestro/05-pharmy.yaml\n    code=$?\n  fi\n  if [ \"$code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/qa-${size}-media.xml\" source/PharmaTop-Learning/tests/maestro/06-media-menu.yaml\n    code=$?\n  fi\n  # Verify virtual-pharmacy question hierarchy and step progression on the synthetic device.\n  if [ \"$code\" -eq 0 ]; then\n    maestro test --format junit --output \"$RUNNER_TEMP/pt-visual/vp142-native.xml\" source/PharmaTop-Learning/tests/maestro/08-virtual-pharmacy.yaml\n    code=$?\n    adb exec-out screencap -p > \"$RUNNER_TEMP/pt-visual/vp142-native.png\" || true\n    find \"$HOME/.maestro\" \"$GITHUB_WORKSPACE\" \"$RUNNER_TEMP\" -type f \\( -name vp142-field-before-lab.png -o -name vp142-after-lab.png -o -name vp142-trail-current.png -o -name vp142-native-virtual.png \\) -exec cp -n {} \"$RUNNER_TEMP/pt-visual/\" \\; 2>/dev/null || true\n  fi\n  # Record real animation on the synthetic network-disabled APK, with system animations enabled.\n  if [ \"$code\" -eq 0 ]; then\n    adb shell settings put global window_animation_scale 1\n    adb shell settings put global transition_animation_scale 1\n    adb shell settings put global animator_duration_scale 1\n    mkdir -p \"$RUNNER_TEMP/pt-visual\"\n    adb shell am force-stop co.pharmatop.learning\n    adb shell pm clear co.pharmatop.learning\n    adb shell rm -f /sdcard/pt-motion.mp4\n    adb shell screenrecord --bit-rate 1500000 --time-limit 120 /sdcard/pt-motion.mp4 > \"$RUNNER_TEMP/pt-visual/record.log\" 2>&1 &\n    recorder=$!\n    sleep 1\n    adb shell am start -n co.pharmatop.learning/.MainActivity\n    maestro test --format junit --output \"$RUNNER_TEMP/pt-visual/motion.xml\" source/PharmaTop-Learning/tests/maestro/07-motion-visual.yaml\n    code=$?\n    adb exec-out screencap -p > \"$RUNNER_TEMP/pt-visual/end.png\" || true\n    wait \"$recorder\" || true\n    adb pull /sdcard/pt-motion.mp4 \"$RUNNER_TEMP/pt-visual/Pharmy-motion-${size}.mp4\" || true\n    adb shell rm -f /sdcard/pt-motion.mp4\n  fi\n  set -e\n  echo \"Maestro exit for $size: $code\"\n  if [ \"$code\" -ne 0 ]; then\n    overall=1\n    adb exec-out screencap -p > \"$RUNNER_TEMP/pt-visual/early-failure.png\" || true\n    cp \"$RUNNER_TEMP/qa-${size}.xml\" \"$RUNNER_TEMP/pt-visual/\" || true\n    python3 - \"$RUNNER_TEMP/qa-${size}.xml\" <<'PY_DIAG'\nfrom pathlib import Path\nimport sys,xml.etree.ElementTree as ET\np=Path(sys.argv[1])\nif p.exists():\n root=ET.parse(p).getroot()\n for t in root.iter('testcase'):\n  print('Test:',t.attrib.get('name',''), 'duration:',t.attrib.get('time',''))\n  for f in list(t.findall('failure'))+list(t.findall('error')):\n   print('Failure:',(f.attrib.get('message','')+'\\n'+(f.text or ''))[:4000])\nelse:print('JUnit result was not created')\nPY_DIAG\n    adb shell uiautomator dump /sdcard/ptqa.xml >/dev/null 2>&1 || true\n    adb pull /sdcard/ptqa.xml \"$RUNNER_TEMP/ptqa.xml\" >/dev/null 2>&1 || true\n    python3 - \"$RUNNER_TEMP/ptqa.xml\" <<'PT_UI'\nimport sys,os,xml.etree.ElementTree as ET\nif os.path.exists(sys.argv[1]):\n for n in ET.parse(sys.argv[1]).getroot().iter(\"node\"):\n  i=n.get(\"resource-id\",\"\")\n  if any(x in i for x in (\"ptFirstPassword\",\"ptFirstGooglePassword\",\"authState\",\"profileName\",\"saveProfile\",\"ptAgeBand\",\"ptCancel\")):print(\"QA node\",i,n.get(\"bounds\"),n.get(\"focused\"))\nPT_UI\n    find \"$RUNNER_TEMP/qa-${size}-debug\" -maxdepth 2 -type f -printf '%f\\n' | head -20 || true\n  fi\ndone\nadb logcat -d -s AndroidRuntime:E | tail -30 || true\nfree -m\nexit \"$overall\"\nQA_RUN\nchmod +x \"$RUNNER_TEMP/pt-new-qa.sh\""
+      run: |
+        python3 -m venv "$RUNNER_TEMP/pt-vpqa-python"
+        "$RUNNER_TEMP/pt-vpqa-python/bin/pip" install --disable-pip-version-check websocket-client==1.8.0
+        cat > "$RUNNER_TEMP/pt-new-qa.sh" <<'QA_RUN'
+        set -euo pipefail
+        adb wait-for-device
+        adb shell settings put global window_animation_scale 0
+        adb shell settings put global transition_animation_scale 0
+        adb shell settings put global animator_duration_scale 0
+        mkdir -p "$RUNNER_TEMP/pt-visual"
+        adb shell svc wifi disable || true
+        adb shell svc data disable || true
+        if [ -f PharmaTop-Learning.apk ]; then
+          adb install --no-incremental -r PharmaTop-Learning.apk
+          if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release.xml" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then
+            if grep -q 'DeviceServerDiedException' "$RUNNER_TEMP/qa-release.xml"; then
+              echo "Retrying release flow once after emulator transport loss"
+              adb wait-for-device; sleep 8
+              if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release.xml" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/release-failure.png" || true; cp "$RUNNER_TEMP/qa-release.xml" "$RUNNER_TEMP/pt-visual/" || true; exit 1; fi
+            else
+              adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/release-failure.png" || true
+              cp "$RUNNER_TEMP/qa-release.xml" "$RUNNER_TEMP/pt-visual/" || true
+              exit 1
+            fi
+          fi
+          adb uninstall co.pharmatop.learning
+        fi
+        adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk
+        overall=0
+        for spec in "$PT_QA_SPEC"; do
+          size="${spec%:*}"; density="${spec#*:}"
+          free -m
+          adb shell wm size "$size"
+          adb shell wm density "$density"
+          adb shell input keyevent 82 || true
+          echo "Test configuration $spec"
+          set +e
+          "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_virtual.py "$RUNNER_TEMP/pt-visual"
+          code=$?
+          if [ "$code" -eq 0 ]; then
+            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}.xml" --debug-output "$RUNNER_TEMP/qa-${size}-debug" source/PharmaTop-Learning/tests/maestro/03-google-account.yaml
+            code=$?
+          fi
+          if [ "$code" -eq 0 ]; then
+            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-more.xml" --debug-output "$RUNNER_TEMP/qa-${size}-more-debug" source/PharmaTop-Learning/tests/maestro/04-more-sheet.yaml
+            code=$?
+          fi
+          if [ "$code" -eq 0 ]; then
+            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-pharmy.xml" --debug-output "$RUNNER_TEMP/qa-${size}-pharmy-debug" source/PharmaTop-Learning/tests/maestro/05-pharmy.yaml
+            code=$?
+          fi
+          if [ "$code" -eq 0 ]; then
+            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-media.xml" source/PharmaTop-Learning/tests/maestro/06-media-menu.yaml
+            code=$?
+          fi
+          # Record real animation on the synthetic network-disabled APK, with system animations enabled.
+          if [ "$code" -eq 0 ]; then
+            adb shell settings put global window_animation_scale 1
+            adb shell settings put global transition_animation_scale 1
+            adb shell settings put global animator_duration_scale 1
+            mkdir -p "$RUNNER_TEMP/pt-visual"
+            adb shell am force-stop co.pharmatop.learning
+            adb shell pm clear co.pharmatop.learning
+            adb shell rm -f /sdcard/pt-motion.mp4
+            adb shell screenrecord --bit-rate 1500000 --time-limit 120 /sdcard/pt-motion.mp4 > "$RUNNER_TEMP/pt-visual/record.log" 2>&1 &
+            recorder=$!
+            sleep 1
+            adb shell am start -n co.pharmatop.learning/.MainActivity
+            maestro test --format junit --output "$RUNNER_TEMP/pt-visual/motion.xml" source/PharmaTop-Learning/tests/maestro/07-motion-visual.yaml
+            code=$?
+            adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/end.png" || true
+            wait "$recorder" || true
+            adb pull /sdcard/pt-motion.mp4 "$RUNNER_TEMP/pt-visual/Pharmy-motion-${size}.mp4" || true
+            adb shell rm -f /sdcard/pt-motion.mp4
+          fi
+          set -e
+          echo "Maestro exit for $size: $code"
+          if [ "$code" -ne 0 ]; then
+            overall=1
+            adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/early-failure.png" || true
+            adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/pt-visual/anr-events.txt" || true
+            adb logcat -d -s ActivityManager:E AndroidRuntime:E > "$RUNNER_TEMP/pt-visual/runtime-errors.txt" || true
+            adb shell dumpsys activity lastanr > "$RUNNER_TEMP/pt-visual/last-anr.txt" || true
+            adb shell uiautomator dump /sdcard/ptfail.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/ptfail.xml "$RUNNER_TEMP/pt-visual/failed-ui.xml" >/dev/null 2>&1 || true
+            cp "$RUNNER_TEMP/qa-${size}.xml" "$RUNNER_TEMP/pt-visual/" || true
+            python3 - "$RUNNER_TEMP/qa-${size}.xml" <<'PY_DIAG'
+        from pathlib import Path
+        import sys,xml.etree.ElementTree as ET
+        p=Path(sys.argv[1])
+        if p.exists():
+         root=ET.parse(p).getroot()
+         for t in root.iter('testcase'):
+          print('Test:',t.attrib.get('name',''), 'duration:',t.attrib.get('time',''))
+          for f in list(t.findall('failure'))+list(t.findall('error')):
+           print('Failure:',(f.attrib.get('message','')+'\n'+(f.text or ''))[:4000])
+        else:print('JUnit result was not created')
+        PY_DIAG
+            adb shell uiautomator dump /sdcard/ptqa.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/ptqa.xml "$RUNNER_TEMP/ptqa.xml" >/dev/null 2>&1 || true
+            python3 - "$RUNNER_TEMP/ptqa.xml" <<'PT_UI'
+        import sys,os,xml.etree.ElementTree as ET
+        if os.path.exists(sys.argv[1]):
+         for n in ET.parse(sys.argv[1]).getroot().iter("node"):
+          i=n.get("resource-id","")
+          if any(x in i for x in ("ptFirstPassword","ptFirstGooglePassword","authState","profileName","saveProfile","ptAgeBand","ptCancel")):print("QA node",i,n.get("bounds"),n.get("focused"))
+        PT_UI
+            find "$RUNNER_TEMP/qa-${size}-debug" -maxdepth 2 -type f -printf '%f\n' | head -20 || true
+          fi
+        done
+        adb logcat -d -s AndroidRuntime:E | tail -30 || true
+        free -m
+        exit "$overall"
+        QA_RUN
+        chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
     - name: Maestro native emulator on known-compatible Android 12
       uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       env:
@@ -475,7 +633,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v142-Current-Visual-${{ matrix.profile }}
+        name: PharmaTop-v142-WebView-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
@@ -504,7 +662,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v142-Current-Signed-Private
+        name: PharmaTop-v142-WebView-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
