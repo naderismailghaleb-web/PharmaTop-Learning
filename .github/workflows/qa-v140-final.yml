@@ -111,12 +111,12 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v149.key" build-support/android-v149-context-motion/overlay.enc "$RUNNER_TEMP/pt-v149.zip"
         rm -f "$RUNNER_TEMP/pt-v149.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v149.zip" | cut -d ' ' -f 1)" = '2751e6295befa3054864388388c0ecbbe67e4291e8ebe5c79113376463b69719'
-        test "$(sha256sum build-support/android-v150-journey/overlay.enc | cut -d ' ' -f 1)" = '0ac8407dffe31d4141a4a8512dad4ae1a16bd2d6f2bd6a117306f16529ed497d'
-        test "$(sha256sum build-support/android-v150-journey/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '1815f035786760126395cbdf9172d0e920e341a02cb864528ad250e50aca1154'
+        test "$(sha256sum build-support/android-v150-journey/overlay.enc | cut -d ' ' -f 1)" = 'f08f34bb63f5a2a343103d2a99b5581cf59218e4a479af3a3d3f96ef7e57d4ab'
+        test "$(sha256sum build-support/android-v150-journey/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '3a87e935ba3c4d063ddcb99f4e39abd614455eb73473b20985724dbdb85e57b9'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v150-journey/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v150.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v150.key" build-support/android-v150-journey/overlay.enc "$RUNNER_TEMP/pt-v150.zip"
         rm -f "$RUNNER_TEMP/pt-v150.key"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v150.zip" | cut -d ' ' -f 1)" = '6cd9ed0eb22a613235cd57edf45bfffb294f6ef22bb6aeddb3c41779faec857a'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v150.zip" | cut -d ' ' -f 1)" = '6072efedddb07a3166dc38a3b42ab72bfa79de0ac105f32716d3103ec1343a58'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -416,6 +416,7 @@ jobs:
         print('Synthetic account fixture added; network permission absent.')
         PY_FIXTURE
         cp "$RUNNER_TEMP/pt-settings/google-account.yaml" tests/maestro/03-google-account.yaml
+        python3 "$RUNNER_TEMP/pt-v150/qa/adapt_google_nav.py" tests/maestro/03-google-account.yaml
         rm -rf "$RUNNER_TEMP/pt-settings"
         python3 "$RUNNER_TEMP/pt-v142-virtual/debug_fixture.py" .
         cp "$RUNNER_TEMP/pt-v150/qa/native_virtual_v150.py" tests/maestro/native_virtual.py
