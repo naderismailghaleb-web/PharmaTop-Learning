@@ -1,4 +1,4 @@
-name: Android v1.5.7 Pharmy motion, precise anchors and fade
+name: Android v1.5.7 motion QA with actual native release barrier
 'on':
   workflow_dispatch: {}
   push:
@@ -513,6 +513,8 @@ jobs:
         python3 "$RUNNER_TEMP/pt-v154/v152-rx-inline/qa/install_native_instrumentation.py" .
         cp "$RUNNER_TEMP/pt-v157/transfer/native_transfer_v157.py" tests/maestro/native_transfer_v157.py
         bash "$RUNNER_TEMP/pt-v157/context-ci-debug.sh" . "$RUNNER_TEMP/pt-v157"
+        test "$(sha256sum "$GITHUB_WORKSPACE/build-support/android-v157-handoff/qa-startup-barrier.py" | cut -d ' ' -f 1)" = '95456f4d5049789972a8f4cec19e6879dbdf387baef1f360c6139991198042e3'
+        python3 "$GITHUB_WORKSPACE/build-support/android-v157-handoff/qa-startup-barrier.py" tests/maestro/native_journey_v150.py tests/maestro/native_motion_v150.py
         rm -rf "$RUNNER_TEMP/pt-v157" "$RUNNER_TEMP/pt-v157.zip"
         rm -rf "$RUNNER_TEMP/pt-v154"
         rm -rf "$RUNNER_TEMP/pt-v147" "$RUNNER_TEMP/pt-v148" "$RUNNER_TEMP/pt-v149" "$RUNNER_TEMP/pt-v150"
@@ -634,6 +636,7 @@ jobs:
             mkdir -p "$RUNNER_TEMP/pt-visual"
             adb shell am force-stop co.pharmatop.learning
             adb shell pm clear co.pharmatop.learning
+            adb logcat -c
             adb shell rm -f /sdcard/pt-motion.mp4
             adb shell screenrecord --bit-rate 1500000 --time-limit 120 /sdcard/pt-motion.mp4 > "$RUNNER_TEMP/pt-visual/record.log" 2>&1 &
             recorder=$!
