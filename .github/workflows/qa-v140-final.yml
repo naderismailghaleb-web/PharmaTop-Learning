@@ -118,12 +118,12 @@ jobs:
         rm -f "$RUNNER_TEMP/pt-v150.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v150.zip" | cut -d ' ' -f 1)" = '6072efedddb07a3166dc38a3b42ab72bfa79de0ac105f32716d3103ec1343a58'
         cat build-support/android-v151-native-wave/overlay.part* > "$RUNNER_TEMP/pt-v151.enc"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v151.enc" | cut -d ' ' -f 1)" = '95363da5d601e8a11dcf5ba294f34cbbf539b396fa7a2c96e8067d94249bca59'
-        test "$(sha256sum build-support/android-v151-native-wave/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '31711f389a068c2f689302889fb6afd39ff14a52dd44a95422acf94fa1527e28'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v151.enc" | cut -d ' ' -f 1)" = 'e731b6a8b232dc067f3ab8da41c0b15a005bbcb2f6b0edd4b2812dcdaffeb0be'
+        test "$(sha256sum build-support/android-v151-native-wave/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = 'a29e05e05a6a419678d2b4f76f1b9c3b95672f67d45e52c9d7e3d990124ad670'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v151-native-wave/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v151.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v151.key" "$RUNNER_TEMP/pt-v151.enc" "$RUNNER_TEMP/pt-v151.zip"
         rm -f "$RUNNER_TEMP/pt-v151.key"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v151.zip" | cut -d ' ' -f 1)" = '623462b73f255e6700f50f7f7bd76cc881ba8890ab179ed2a7ce1c4b2d8c1919'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v151.zip" | cut -d ' ' -f 1)" = '0f4d7a268cfa7b0d70b68568c73f400cb298b70e6f55fb040440b2966261e334'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
