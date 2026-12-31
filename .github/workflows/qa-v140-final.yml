@@ -118,12 +118,12 @@ jobs:
         rm -f "$RUNNER_TEMP/pt-v150.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v150.zip" | cut -d ' ' -f 1)" = '6072efedddb07a3166dc38a3b42ab72bfa79de0ac105f32716d3103ec1343a58'
         cat build-support/android-v151-native-wave/overlay.part* > "$RUNNER_TEMP/pt-v151.enc"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v151.enc" | cut -d ' ' -f 1)" = 'a88cf667a24fb64fe3da7605ee2ea910b2116598b0ea444046f0d0de24bb6be9'
-        test "$(sha256sum build-support/android-v151-native-wave/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '28129c12c5d695218412cc54653b121e28798b9a74f94e140efc472921d92f72'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v151.enc" | cut -d ' ' -f 1)" = '1c1a36d001add189079ef974a7392e8a1c03f6a05a27b302ca21214bb1ed3cd8'
+        test "$(sha256sum build-support/android-v151-native-wave/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '2ddccf4dce910de95ee5de23e7b5e64d9aa352db61c067cb485cd1d366fd53a2'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v151-native-wave/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v151.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v151.key" "$RUNNER_TEMP/pt-v151.enc" "$RUNNER_TEMP/pt-v151.zip"
         rm -f "$RUNNER_TEMP/pt-v151.key"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v151.zip" | cut -d ' ' -f 1)" = '064fa2d3f96bbc87e0d2ef8eddd14f908224588c96dda74ef94d40964f6d069e'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v151.zip" | cut -d ' ' -f 1)" = '6508f7a63c6f2e203d3332ab47b355e8c5c3018ceb4619df654ef78ddc4446e1'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -387,6 +387,7 @@ jobs:
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='121' versionName='1.5.1'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Prepare network-disabled synthetic account fixture
       working-directory: source/PharmaTop-Learning
