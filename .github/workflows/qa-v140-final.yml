@@ -1,4 +1,4 @@
-name: PharmaTop Android 1.4.2 Virtual Pharmacy and Regression QA
+name: PharmaTop Android 1.4.2 Live Pharmacy and Theme QA
 'on':
   workflow_dispatch: {}
   push:
@@ -140,9 +140,9 @@ jobs:
         test "$(sha256sum "$RUNNER_TEMP/pt-v141.zip" | cut -d '' '' -f 1)" = ''a98525b9d9497e95a4d7c46b8fdbc8693dfcf6168c20b6071d60aea6a3552d51''
 
 
-        test "$(sha256sum build-support/android-v142-virtual/overlay.enc | cut -d '' '' -f 1)" = ''9d7cb4ed979f2e92023fd9d6533347c5067cabc7ce2a735343d4dfeec95918d7''
+        test "$(sha256sum build-support/android-v142-virtual/overlay.enc | cut -d '' '' -f 1)" = ''da161d04cfb1cd63fa9723a7d3ec7df40c1820eb5e297c602557e174f05f36f0''
 
-        test "$(sha256sum build-support/android-v142-virtual/overlay-key-wrapped.bin | cut -d '' '' -f 1)" = ''4b886e1aaf7e9aeb4b40972b8ebe7f33a0c709b85bd5a123142401ef218847b6''
+        test "$(sha256sum build-support/android-v142-virtual/overlay-key-wrapped.bin | cut -d '' '' -f 1)" = ''6ff90f55e749a3e60263b005cab957c1b105e70ed94a17e406b638c71d40fbe1''
 
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v142-virtual/overlay-key-wrapped.bin
         "$RUNNER_TEMP/pt-v142-virtual.key"
@@ -152,7 +152,7 @@ jobs:
 
         rm -f "$RUNNER_TEMP/pt-v142-virtual.key"
 
-        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d '' '' -f 1)" = ''a14ed839bbe9511212ce2b49a0bb7408bba25e8b9670ce4ce780da3231fa30c0''
+        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d '' '' -f 1)" = ''40b5e3a682334982dec30f3866a3381e524e1a414e1776955dc7ea88ca1a971d''
 
         '
     - name: Extract Android project
@@ -538,7 +538,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v142-Visual-${{ matrix.profile }}
+        name: PharmaTop-v142-Final-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
@@ -567,7 +567,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v142-Signed-Private
+        name: PharmaTop-v142-Final-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
