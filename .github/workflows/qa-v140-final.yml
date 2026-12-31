@@ -1,4 +1,4 @@
-name: Android v1.4.3 Email signup and Media QA
+name: Android v1.4.4 Welcome auto, Email and Media QA
 'on':
   workflow_dispatch: {}
   push:
@@ -80,12 +80,12 @@ jobs:
         rm -f "$RUNNER_TEMP/pt-v141.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v141.zip" | cut -d ' ' -f 1)" = 'a98525b9d9497e95a4d7c46b8fdbc8693dfcf6168c20b6071d60aea6a3552d51'
 
-        test "$(sha256sum build-support/android-v143-account-media/overlay.enc | cut -d ' ' -f 1)" = '523ef773efb504240511aa81724ba3649de892a978628967aef04f27b93ee899'
-        test "$(sha256sum build-support/android-v143-account-media/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = 'b669fae00dd19c0c864438f8eddc06f60679af74396308fa19996b5ebbdb9344'
+        test "$(sha256sum build-support/android-v143-account-media/overlay.enc | cut -d ' ' -f 1)" = 'cc8e8eb5a2fa396c1b87b78057216095b7a232ddeb29c60523630ea9e6a2427e'
+        test "$(sha256sum build-support/android-v143-account-media/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '6865580eec68c15b8955747d42acae581db9de659d36d599601d76f76955afd4'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v143-account-media/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v142-virtual.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v142-virtual.key" build-support/android-v143-account-media/overlay.enc "$RUNNER_TEMP/pt-v142-virtual.zip"
         rm -f "$RUNNER_TEMP/pt-v142-virtual.key"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d ' ' -f 1)" = 'e29de87984fee6be49f8e6fdc5f23b59fd3bac27477a7da8629d0bbf40e25739'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d ' ' -f 1)" = 'bafa14e706dc53f26fcb03daa9c90db1b038817ad93e87bddf79fb888d1bfee9'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -323,7 +323,7 @@ jobs:
         "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='113' versionName='1.4.3'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='114' versionName='1.4.4'"
       if: matrix.profile == 'pixel_2'
     - name: Prepare network-disabled synthetic account fixture
       working-directory: source/PharmaTop-Learning
@@ -425,6 +425,7 @@ jobs:
               exit 1
             fi
           fi
+          if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release-welcome.xml" source/PharmaTop-Learning/tests/maestro/09-welcome-auto.yaml; then release_failure_evidence; exit 1; fi
           adb uninstall co.pharmatop.learning
         fi
         adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk
@@ -453,6 +454,10 @@ jobs:
           fi
           if [ "$code" -eq 0 ]; then
             maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-media.xml" source/PharmaTop-Learning/tests/maestro/06-media-menu.yaml
+            code=$?
+          fi
+          if [ "$code" -eq 0 ]; then
+            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-welcome.xml" source/PharmaTop-Learning/tests/maestro/09-welcome-auto.yaml
             code=$?
           fi
           # Record real animation on the synthetic network-disabled APK, with system animations enabled.
@@ -487,6 +492,8 @@ jobs:
             adb shell uiautomator dump /sdcard/ptfail.xml >/dev/null 2>&1 || true
             adb pull /sdcard/ptfail.xml "$RUNNER_TEMP/pt-visual/failed-ui.xml" >/dev/null 2>&1 || true
             cp "$RUNNER_TEMP/qa-${size}.xml" "$RUNNER_TEMP/pt-visual/" || true
+            cp "$RUNNER_TEMP/qa-${size}-welcome.xml" "$RUNNER_TEMP/pt-visual/" || true
+            cp "$RUNNER_TEMP/qa-${size}-media.xml" "$RUNNER_TEMP/pt-visual/" || true
             python3 - "$RUNNER_TEMP/qa-${size}.xml" <<'PY_DIAG'
         from pathlib import Path
         import sys,xml.etree.ElementTree as ET
@@ -548,7 +555,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v143-MediaQA-Visual-${{ matrix.profile }}
+        name: PharmaTop-v144-WelcomeQA-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
@@ -559,15 +566,15 @@ jobs:
         umask 077
         mkdir -p protected-output
         printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
-        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.4.3.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem"
-        test -s protected-output/PharmaTop-Learning-v1.4.3.apk.cms
+        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.4.4.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+        test -s protected-output/PharmaTop-Learning-v1.4.4.apk.cms
         sha256sum PharmaTop-Learning.apk | cut -d ' ' -f 1 > protected-output/apk-sha256.txt
         rm -f PharmaTop-Learning.apk "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/aligned.apk"
     - name: Upload encrypted private signed APK candidate
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v143-MediaQA-Signed-Private
+        name: PharmaTop-v144-WelcomeQA-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
