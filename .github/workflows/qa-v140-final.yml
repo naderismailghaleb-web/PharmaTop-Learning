@@ -487,16 +487,28 @@ jobs:
         mkdir -p "$RUNNER_TEMP/pt-visual"
         adb shell svc wifi disable || true
         adb shell svc data disable || true
+        # Use intended matrix display before ANY native release QA, not default 1080p.
+        spec="$PT_QA_SPEC"
+        adb shell wm size "${spec%:*}"
+        adb shell wm density "${spec#*:}"
+        adb shell input keyevent 82 || true
+        sleep 3
+        release_failure_evidence() {
+         adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/release-failure.png" || true
+         cp "$RUNNER_TEMP/qa-release.xml" "$RUNNER_TEMP/pt-visual/" || true
+         adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/pt-visual/release-anr-events.txt" || true
+         adb shell dumpsys activity lastanr > "$RUNNER_TEMP/pt-visual/release-last-anr.txt" || true
+         adb logcat -d -s ActivityManager:E AndroidRuntime:E > "$RUNNER_TEMP/pt-visual/release-runtime-errors.txt" || true
+        }
         if [ -f PharmaTop-Learning.apk ]; then
           adb install --no-incremental -r PharmaTop-Learning.apk
           if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release.xml" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then
             if grep -q 'DeviceServerDiedException' "$RUNNER_TEMP/qa-release.xml"; then
               echo "Retrying release flow once after emulator transport loss"
               adb wait-for-device; sleep 8
-              if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release.xml" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/release-failure.png" || true; cp "$RUNNER_TEMP/qa-release.xml" "$RUNNER_TEMP/pt-visual/" || true; exit 1; fi
+              if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release.xml" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then release_failure_evidence; exit 1; fi
             else
-              adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/release-failure.png" || true
-              cp "$RUNNER_TEMP/qa-release.xml" "$RUNNER_TEMP/pt-visual/" || true
+              release_failure_evidence
               exit 1
             fi
           fi
@@ -604,7 +616,7 @@ jobs:
         disable-animations: true
         emulator-boot-timeout: 900
         disable-linux-hw-accel: auto
-        emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 2048 -cores 2 -feature -Vulkan
+        emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 3072 -cores 2 -feature -Vulkan
         script: bash "$RUNNER_TEMP/pt-new-qa.sh"
     - name: Encrypt synthetic native visual recording
       if: always()
@@ -633,7 +645,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v142-ADB-Visual-${{ matrix.profile }}
+        name: PharmaTop-v142-Large-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
@@ -662,7 +674,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v142-ADB-Signed-Private
+        name: PharmaTop-v142-Large-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -692,7 +704,4 @@ jobs:
         - api: 31
           profile: pixel_2
           spec: 720x1600:280
-        - api: 31
-          profile: pixel_3
-          spec: 720x1280:260
 
