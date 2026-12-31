@@ -1,4 +1,4 @@
-name: Android v1.5.6 isolated reconnect sync coalescing from v1.5.4
+name: Android v1.5.7 Pharmy motion, precise anchors and fade
 'on':
   workflow_dispatch: {}
   push:
@@ -130,6 +130,12 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v156.key" build-support/android-v156-sync/overlay.enc "$RUNNER_TEMP/pt-v156.zip"
         rm -f "$RUNNER_TEMP/pt-v156.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v156.zip" | cut -d ' ' -f 1)" = '0c7ce44fd5661382f494a8e18ee81282fd9c7ae74056fb0b4d0be9688b35de8f'
+        test "$(sha256sum build-support/android-v157-handoff/overlay.enc | cut -d ' ' -f 1)" = '7185c290f3e50b3890b2429dd72b747dc86744d578efa6a17aef180a90b81ab9'
+        test "$(sha256sum build-support/android-v157-handoff/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = 'c70064c906ed3f358b980fb08f93cc07ddabbf94607ce6a36185a2d7dd6435c8'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v157-handoff/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v157.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v157.key" build-support/android-v157-handoff/overlay.enc "$RUNNER_TEMP/pt-v157.zip"
+        rm -f "$RUNNER_TEMP/pt-v157.key"
+        test "$(sha256sum "$RUNNER_TEMP/pt-v157.zip" | cut -d ' ' -f 1)" = '46227d599799af6ad0492e782e4ecde038ef9d783aa1f532720d9ae4ba3510f5'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -311,9 +317,22 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 126').replace("versionName '1.5.4'","versionName '1.5.6'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 127').replace("versionName '1.5.4'","versionName '1.5.7'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
+        mkdir -p "$RUNNER_TEMP/pt-v157"
+        unzip -q "$RUNNER_TEMP/pt-v157.zip" -d "$RUNNER_TEMP/pt-v157"
+        python3 "$RUNNER_TEMP/pt-v157/transfer/apply.py" "$S"
+        python3 "$RUNNER_TEMP/pt-v157/nod/apply.py" "$S"
+        node "$RUNNER_TEMP/pt-v157/transfer/mock-test.js" "$S/app/src/main/assets/pharmy-new/companion.js" "$S/app/src/main/assets/account.js"
+        bash "$RUNNER_TEMP/pt-v157/context-ci-apply.sh" "$S" "$RUNNER_TEMP/pt-v157"
+        python3 - "$S" <<'PY_V157_GUARDS'
+        import hashlib,sys
+        from pathlib import Path
+        a=Path(sys.argv[1])/'app/src/main/assets'
+        for n,h in {'account.js':'104866aede19823bfb1651a68eb193c54abaa58435bd1fda2b43b3b9e237ba8f','offline-sync.js':'59cb9f4c8d92b0f96be86cdaf548f7951ab0a426c1ea562036fc010c3c9cc56e','game-expansion-v091.js':'abd1af9dedeaff005a769b3920738e7f66b99b6c9a003574d89aa19d6301ca57','pt-hub/bank-review-data.js':'99663b132960be96495696fc3f10fa699ddbbfcae2e8fb3796272eca46d0c98e','pt-hub/journey-units-v150.js':'3d0af84b4fa4e71528f7ac81bd4125d0034be5146b986b6c62f6d06a9fc29f1e'}.items():
+            assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h,('non-motion scope changed',n)
+        PY_V157_GUARDS
         cp "$RUNNER_TEMP/pt-v142-virtual/08-virtual-pharmacy.yaml" "$S/tests/maestro/08-virtual-pharmacy.yaml"
         node --check "$S/app/src/main/assets/pt-hub/virtual-care-v142.js"
         node --check "$S/app/src/main/assets/virtual-scene-v085.js"
@@ -408,7 +427,7 @@ jobs:
         "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='126' versionName='1.5.6'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='127' versionName='1.5.7'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Encrypt verified signed candidate for owner
@@ -418,15 +437,15 @@ jobs:
         umask 077
         mkdir -p protected-output
         printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
-        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.5.6.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem"
-        test -s protected-output/PharmaTop-Learning-v1.5.6.apk.cms
+        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.5.7.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+        test -s protected-output/PharmaTop-Learning-v1.5.7.apk.cms
         sha256sum PharmaTop-Learning.apk | cut -d ' ' -f 1 > protected-output/apk-sha256.txt
         rm -f "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/aligned.apk"
     - name: Upload encrypted private signed APK candidate
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v156-FinalQA-Signed-Private
+        name: PharmaTop-v157-FinalQA-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -492,6 +511,9 @@ jobs:
         PY_QA_ONLY
         cp "$RUNNER_TEMP/pt-v154/qa/widget_registration.py" tests/maestro/widget_registration.py
         python3 "$RUNNER_TEMP/pt-v154/v152-rx-inline/qa/install_native_instrumentation.py" .
+        cp "$RUNNER_TEMP/pt-v157/transfer/native_transfer_v157.py" tests/maestro/native_transfer_v157.py
+        bash "$RUNNER_TEMP/pt-v157/context-ci-debug.sh" . "$RUNNER_TEMP/pt-v157"
+        rm -rf "$RUNNER_TEMP/pt-v157" "$RUNNER_TEMP/pt-v157.zip"
         rm -rf "$RUNNER_TEMP/pt-v154"
         rm -rf "$RUNNER_TEMP/pt-v147" "$RUNNER_TEMP/pt-v148" "$RUNNER_TEMP/pt-v149" "$RUNNER_TEMP/pt-v150"
         node --check app/src/main/assets/account.js
@@ -528,6 +550,8 @@ jobs:
         mkdir -p "$RUNNER_TEMP/pt-visual"
         adb shell svc wifi disable || true
         adb shell svc data disable || true
+        adb shell cmd connectivity airplane-mode enable
+        test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
         # Use intended matrix display before ANY native release QA, not default 1080p.
         spec="$PT_QA_SPEC"
         adb shell wm size "${spec%:*}"
@@ -577,8 +601,10 @@ jobs:
           "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_virtual.py "$RUNNER_TEMP/pt-visual"
           code=$?
           if [ "$code" -eq 0 ]; then
+            adb shell settings put global animator_duration_scale 1
             "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_journey_v150.py "$RUNNER_TEMP/pt-visual"
             code=$?
+            adb shell settings put global animator_duration_scale 0
           fi
           if [ "$code" -eq 0 ]; then
             maestro test --format junit --output "$RUNNER_TEMP/qa-${size}.xml" --debug-output "$RUNNER_TEMP/qa-${size}-debug" source/PharmaTop-Learning/tests/maestro/03-google-account.yaml
@@ -620,6 +646,22 @@ jobs:
             wait "$recorder" || true
             adb pull /sdcard/pt-motion.mp4 "$RUNNER_TEMP/pt-visual/Pharmy-motion-${size}.mp4" || true
             adb shell rm -f /sdcard/pt-motion.mp4
+          fi
+          if [ "$code" -eq 0 ]; then
+            # Additional actual cold-start dark synthetic account regression.
+            # No real student data, no internet allowed. Normal animation on.
+            adb shell settings put global window_animation_scale 1
+            adb shell settings put global transition_animation_scale 1
+            adb shell settings put global animator_duration_scale 1
+            adb shell am force-stop co.pharmatop.learning
+            adb shell pm clear co.pharmatop.learning
+            plan=free; if [ "$PT_QA_PROFILE" = pixel_3 ]; then plan=plus; fi
+            "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py "$RUNNER_TEMP/pt-visual" "$plan"
+            code=$?
+          fi
+          if [ "$code" -eq 0 ]; then
+            bash source/PharmaTop-Learning/tests/maestro/context-ci-native.sh "$RUNNER_TEMP/pt-vpqa-python/bin/python" "$RUNNER_TEMP/pt-visual"
+            code=$?
           fi
           set -e
           echo "Maestro exit for $size: $code"
@@ -670,6 +712,7 @@ jobs:
         MAESTRO_CLI_NO_ANALYTICS: 'true'
         JAVA_TOOL_OPTIONS: -Xmx768m
         PT_QA_SPEC: ${{ matrix.spec }}
+        PT_QA_PROFILE: ${{ matrix.profile }}
       with:
         api-level: ${{ matrix.api }}
         target: google_apis
@@ -696,7 +739,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v156-FinalQA-Visual-${{ matrix.profile }}
+        name: PharmaTop-v157-FinalQA-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
