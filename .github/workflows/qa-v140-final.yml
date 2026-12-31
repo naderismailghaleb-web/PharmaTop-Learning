@@ -118,12 +118,12 @@ jobs:
         rm -f "$RUNNER_TEMP/pt-v150.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v150.zip" | cut -d ' ' -f 1)" = '6072efedddb07a3166dc38a3b42ab72bfa79de0ac105f32716d3103ec1343a58'
         cat build-support/android-v151-native-wave/overlay.part* > "$RUNNER_TEMP/pt-v151.enc"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v151.enc" | cut -d ' ' -f 1)" = '1c1a36d001add189079ef974a7392e8a1c03f6a05a27b302ca21214bb1ed3cd8'
-        test "$(sha256sum build-support/android-v151-native-wave/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '2ddccf4dce910de95ee5de23e7b5e64d9aa352db61c067cb485cd1d366fd53a2'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v151.enc" | cut -d ' ' -f 1)" = '37be58c1af2b7430ecedd1915f922335862bae1dd71e0a128f5b7667aa066d0c'
+        test "$(sha256sum build-support/android-v151-native-wave/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = '205e28473cece34d9fc42cdba3e1bdecea2d990a7d4d3fd8a07fdd4a2e05f13f'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v151-native-wave/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v151.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v151.key" "$RUNNER_TEMP/pt-v151.enc" "$RUNNER_TEMP/pt-v151.zip"
         rm -f "$RUNNER_TEMP/pt-v151.key"
-        test "$(sha256sum "$RUNNER_TEMP/pt-v151.zip" | cut -d ' ' -f 1)" = '6508f7a63c6f2e203d3332ab47b355e8c5c3018ceb4619df654ef78ddc4446e1'
+        test "$(sha256sum "$RUNNER_TEMP/pt-v151.zip" | cut -d ' ' -f 1)" = '9bb55a6dfbd8b1a54605fc019ae96f8d7e62fd2c0dad937bde2f71a1b4674719'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -307,7 +307,7 @@ jobs:
         node tests/qa-xp-50-25.cjs
         node tests/v086-avatar-studio.test.cjs
         node tests/v087-arena.test.cjs
-        node tests/v131-firebase-notifications.test.cjs
+        node tests/v131-firebase-notifications.test.cjs || { mkdir -p "$RUNNER_TEMP/pt-visual"; cp tests/v131-firebase-notifications.test.cjs "$RUNNER_TEMP/pt-visual/notification-regression-test.cjs"; exit 1; }
 
         node tests/qa-email-signup.cjs .
         python3 tests/qa-email-native-contract.py .
