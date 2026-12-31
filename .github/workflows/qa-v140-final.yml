@@ -140,9 +140,9 @@ jobs:
         test "$(sha256sum "$RUNNER_TEMP/pt-v141.zip" | cut -d '' '' -f 1)" = ''a98525b9d9497e95a4d7c46b8fdbc8693dfcf6168c20b6071d60aea6a3552d51''
 
 
-        test "$(sha256sum build-support/android-v142-virtual/overlay.enc | cut -d '' '' -f 1)" = ''516f55c1016d1d713336aae32770b3561bab43151986fc9e5b1cc572e21eaf5d''
+        test "$(sha256sum build-support/android-v142-virtual/overlay.enc | cut -d '' '' -f 1)" = ''eb8d847b8d3ed3ac9f89a07d24882524bdd948ac6ca70f18e62914db3eec6d9f''
 
-        test "$(sha256sum build-support/android-v142-virtual/overlay-key-wrapped.bin | cut -d '' '' -f 1)" = ''6437d8ff206086a4d0bab26cd80578bbaaaa6886ca934106a4223bc847fb8bad''
+        test "$(sha256sum build-support/android-v142-virtual/overlay-key-wrapped.bin | cut -d '' '' -f 1)" = ''58f928fc2a9b93e41c3c36050eb808f71ec284af3e0da70644fc61308f70829d''
 
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v142-virtual/overlay-key-wrapped.bin
         "$RUNNER_TEMP/pt-v142-virtual.key"
@@ -152,7 +152,7 @@ jobs:
 
         rm -f "$RUNNER_TEMP/pt-v142-virtual.key"
 
-        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d '' '' -f 1)" = ''aac1f38aa71391f2f324b55d8275e71c746edddcdea1e4f407e4db24fe5dc06a''
+        test "$(sha256sum "$RUNNER_TEMP/pt-v142-virtual.zip" | cut -d '' '' -f 1)" = ''988c32bb8316a5738671427e34b0e8a27cb84ae26e1bc7efe9d508b07632717e''
 
         '
     - name: Extract Android project
@@ -633,7 +633,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v142-WebView-Visual-${{ matrix.profile }}
+        name: PharmaTop-v142-ADB-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
@@ -662,7 +662,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v142-WebView-Signed-Private
+        name: PharmaTop-v142-ADB-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
