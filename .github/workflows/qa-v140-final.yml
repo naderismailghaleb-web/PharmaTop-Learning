@@ -636,7 +636,13 @@ jobs:
         assert len(ix)==1
         i=ix[0]; indent=lines[i].split('assert')[0]
         lines[i]=indent+"assert 'أساسيات' in text('#ptPlacementResult') and 'الوحدة 1.' in text('#ptPlacementResult') and 'أو تحصل على نقاط' in text('#ptPlacementPanel .sub')\n"
-        p.write_text(''.join(lines))
+        out=''.join(lines)
+        old="verify_nodes();assert 'أساسيات' in text('#ptPlacementBadge')"
+        assert out.count(old)==1
+        # Current badge intentionally shows score and assigned unit, rather than the obsolete band label.
+        # Retain and strengthen the low-score route assertion (0–5 must reach unit 1).
+        new="verify_nodes();badge=text('#ptPlacementBadge');assert 'نتيجتك' in badge and 'الوحدة 1' in badge and any(str(score)+' من 12' in badge for score in range(6)),badge"
+        p.write_text(out.replace(old,new))
         PY_GOAL
         node --check app/src/main/assets/account.js
         gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
