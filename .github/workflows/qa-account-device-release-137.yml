@@ -488,7 +488,6 @@ jobs:
         python3 tests/security/prepare_rx_release.py app/src/main/assets --apply
         node tests/v079-security-ui.test.cjs
     - name: Scan source for leaked secrets (Gitleaks pinned and redacted)
-      if: matrix.profile == 'pixel_2'
       run: |
         set -euo pipefail
         umask 077
