@@ -1,4 +1,4 @@
-name: PharmaTop three-device concurrent local Auth and guarded API synthetic CI
+name: PharmaTop device local Auth fixture bounded password repair
 'on':
   workflow_dispatch: {}
   push:
@@ -35,10 +35,10 @@ jobs:
         trap 'rm -f "$KEYSTORE" "$RUNNER_TEMP/local-ci.key" "$RUNNER_TEMP/local-ci.zip"' EXIT
         printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
         javac -d "$RUNNER_TEMP" build-support/PrivateBuildEnvelope.java
-        test "$(sha256sum build-support/device-local-ci/package.enc | cut -d ' ' -f 1)" = '91c28acca3371ab641390e8ef323a334dd9cdc5a320c494af376e4f4dfb3a2c7'
+        test "$(sha256sum build-support/device-local-ci/package.enc | cut -d ' ' -f 1)" = '64fb7d82cf86ec1109d1e9658bce5567ad6ba6eb5267d06bcc63b79395156482'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/device-local-ci/package.wrap "$RUNNER_TEMP/local-ci.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/local-ci.key" build-support/device-local-ci/package.enc "$RUNNER_TEMP/local-ci.zip"
-        test "$(sha256sum "$RUNNER_TEMP/local-ci.zip" | cut -d ' ' -f 1)" = 'e8474ed518d13622f8589d11af64478ad1ed77e3d559f78d11ebb10599e3a91d'
+        test "$(sha256sum "$RUNNER_TEMP/local-ci.zip" | cut -d ' ' -f 1)" = '3d177cd401e8a09283cec1eed628322dc4df2de86cd55c1ad6a2bd0a6dc3e7c9'
         mkdir -m 700 "$RUNNER_TEMP/device-local-ci"
         unzip -q "$RUNNER_TEMP/local-ci.zip" -d "$RUNNER_TEMP/device-local-ci"
         test -f "$RUNNER_TEMP/device-local-ci/local-ci/run-local-stack.sh"
