@@ -1,0 +1,84 @@
+name: PharmaTop three-device concurrent local Auth and guarded API synthetic CI
+'on':
+  workflow_dispatch: {}
+  push:
+    branches:
+    - integration/device-three-local-ci
+    paths:
+    - .github/workflows/device-three-local-ci.yml
+permissions:
+  contents: read
+jobs:
+  local-stack:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+    - name: Checkout isolated encrypted branch
+      uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+    - name: Setup Java for exact encrypted local input
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Decrypt isolated synthetic test package
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      run: |
+        set -euo pipefail
+        umask 077
+        KEYSTORE="$RUNNER_TEMP/local-ci-envelope.jks"
+        trap 'rm -f "$KEYSTORE" "$RUNNER_TEMP/local-ci.key" "$RUNNER_TEMP/local-ci.zip"' EXIT
+        printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+        javac -d "$RUNNER_TEMP" build-support/PrivateBuildEnvelope.java
+        test "$(sha256sum build-support/device-local-ci/package.enc | cut -d ' ' -f 1)" = '91c28acca3371ab641390e8ef323a334dd9cdc5a320c494af376e4f4dfb3a2c7'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/device-local-ci/package.wrap "$RUNNER_TEMP/local-ci.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/local-ci.key" build-support/device-local-ci/package.enc "$RUNNER_TEMP/local-ci.zip"
+        test "$(sha256sum "$RUNNER_TEMP/local-ci.zip" | cut -d ' ' -f 1)" = 'e8474ed518d13622f8589d11af64478ad1ed77e3d559f78d11ebb10599e3a91d'
+        mkdir -m 700 "$RUNNER_TEMP/device-local-ci"
+        unzip -q "$RUNNER_TEMP/local-ci.zip" -d "$RUNNER_TEMP/device-local-ci"
+        test -f "$RUNNER_TEMP/device-local-ci/local-ci/run-local-stack.sh"
+    - name: Setup local test Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Install pinned local Supabase CLI
+      run: |
+        set -euo pipefail
+        docker info >/dev/null
+        npm install --prefix "$RUNNER_TEMP/supabase-cli" --no-audit --no-fund supabase@2.122.0
+        echo "$RUNNER_TEMP/supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
+    - name: Run local-only Auth Storage and concurrent guarded RPC synthetic tests
+      run: |
+        set -euo pipefail
+        unset SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_ID SUPABASE_PROJECT_REF SUPABASE_DB_PASSWORD SUPABASE_DB_URL DATABASE_URL PT_STAGING_SERVICE_ROLE_KEY
+        test "$(supabase --version)" = '2.122.0'
+        cd "$RUNNER_TEMP/device-local-ci"
+        bash local-ci/run-local-stack.sh
+    - name: Encrypt synthetic-only results for owner
+      if: always()
+      run: |
+        set -euo pipefail
+        umask 077
+        out="$RUNNER_TEMP/device-local-ci/device-local-results.json"
+        if [ ! -s "$out" ]; then echo 'No complete local synthetic report generated'; exit 0; fi
+        mkdir -p protected-device-evidence
+        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVOVENDQXAyZ0F3SUJBZ0lVUGNPZk9FN29HUXRWYVdFQ3Nsa2ZWeUg2UGNFd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0tqRW9NQ1lHQTFVRUF3d2ZVR2hoY20xaFZHOXdJR2x1ZEdWeWJtRnNJREV6TUNCa1pXeHBkbVZ5ZVRBZQpGdzB5TnpBeE1ERXdPVEUzTWpGYUZ3MHlOekF4TURZd09URTNNakZhTUNveEtEQW1CZ05WQkFNTUgxQm9ZWEp0CllWUnZjQ0JwYm5SbGNtNWhiQ0F4TXpBZ1pHVnNhWFpsY25rd2dnR2lNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUIKandBd2dnR0tBb0lCZ1FEcGJ1bGRTSGUwdisrZm5tYXh3cWR2dVczTFI1RlNVUlNQd24vV05vN1Z3QjU3Tm9INgp2YmRTMTBrUWRlUGcydGNZQXBGdTdKNGF1VWV4WS9OSlJFL2dTWXE2a1FWS0FIL3dhNURWNjIzZUlLWUFUYW1lCnQ0bFJhUGZaeGJ3ZTV0QUZqcWRLMEtaeDlGL3F4VStGK3pIb3dFY3BHREIvSDU1NXB3TEpRWjRVZmR6bU1YdlYKdTRtaUtUK01iTWs5NllrZU5nTW1XY1AwZis2VTUwbmROeW9HcmlwMHlQMTF2RndsQnQzbDQwY2ova0hDVjcyRApWRk9BLzlRY3BQNlNkRUhGNlA2VlpNanVPNGlLYlVWWk84UWRtM2pWL1ExWThWeWFLa0ZCYThrdjNSUmtOTU44CjMwelh2QytRbGdqV2RLRmFWdEVHOTBtYmMyVW9pdGhwSGFndmdOUXVra0pVQjUvcVQzbmxsdlVkNlBQYUdIblgKa3pkZDNSa1hOMGNFWExhUXA2SzJtV2U5SGZvZEo5QzYyNU5LRVl4SEx4bDdScTM4dFBxUkFaS014T3plcGw3UwpDWmI5cjFackNVUnJIVmlPaE4xM01Idm9uYjFwUDY2dWk2NDBNeUp6WmdnVUNEODNVUjF5eFNGQ1RDUW5rZjg1CkxPNDk3cUtheGFjMkVWRUNBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIKMWQ2ck1COEdBMVVkSXdRWU1CYUFGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIxZDZyTUE4R0ExVWRFd0VCL3dRRgpNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFHclgzbitKYnhHSm91bVFYazc5NlUyVU5yVFJlTDh1Cm1ETFFYcmlrZWJWV1VuVkFpSklHcS9VbEJlaG9IR3ljcitVMTJJUmd4T1ljbGVWYzcwS29kbDh4ZlF1Q3hkangKNWc1elEzdFQ0WndOSi9OSzArUW44T1hzUFUvU2owRnhrWlpCVEtnbkZrcVhyYnFXejNFYTVWaHBqNXJSZ0JnVwp6NlBHY0YyU3ZpRlY5cng5MWg0TmQzQ2JUVGVhUi95RjYrU2lWTFE2YmpRMmRNcHU2N2tlOEJuTzI5L0luUTA0Ck8wUlJrcEQvU2xZWVpDaXN5Zy9qSXdVdTRFODdzWmRDejh6Zlp6WFBoaEcyUGNJNFhIYXc1TXFIWWduelhmNE8KVG8zQnJjU1ViZk56RTk5TVU1U3A2d1lJaXJKdHJkZU96SXRIdlc5K3dKL2hUSk1MTENYRXp5WEhDQUtteks0dwp2ZXJleVFLUXNUZitnZzg2UVFCQUZRV0ZlWVVZSjgyL2xKR3ZRWTdRM3VFL09VUXRSMjl2WnNLanEram9pZzN2CkpQN0xDU25DRmwrMTc4RzJ3NDlrcDFiUjZraE9XbEtXdDdtdFA0MnAzeGxCSlZjQ1JaUHNwVFBoZDRlMjZrTDQKZ1BXZk83WVB2R2hTMWtydUlldEtlci92cjNyc0hCNzhHZz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/nav-130-delivery.crt.pem"
+        openssl cms -encrypt -aes-256-gcm -binary -in "$out" -outform DER -out protected-device-evidence/result.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/nav-130-delivery.crt.pem"
+        rm -f "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/nav-130-delivery.crt.pem"
+    - name: Upload encrypted local synthetic results only
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: PharmaTop-Device-Three-Local-Synthetic-Results
+        path: protected-device-evidence/
+        if-no-files-found: ignore
+        retention-days: 1
+    - name: Clean private isolated test inputs
+      if: always()
+      run: rm -rf "$RUNNER_TEMP/device-local-ci" "$RUNNER_TEMP/local-ci-envelope.jks" "$RUNNER_TEMP/local-ci.key" "$RUNNER_TEMP/local-ci.zip"
