@@ -1,4 +1,4 @@
-name: Android 1.0 internal 135 - private draft catalog and release checks
+name: Android 1.0 internal 135 - private draft catalog and welcome lifecycle checks
 'on':
   workflow_dispatch: {}
   push:
