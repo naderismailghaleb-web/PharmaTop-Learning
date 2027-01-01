@@ -160,12 +160,12 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/sfx.key" build-support/pharmy-132/audio.enc "$RUNNER_TEMP/sfx.zip"
         rm -f "$RUNNER_TEMP/sfx.key" "$RUNNER_TEMP/sfx.wrap"
         test "$(sha256sum "$RUNNER_TEMP/sfx.zip" | cut -d ' ' -f 1)" = '1dbb1d9830157af2a7931e0a7a07c03c580654f9ebc04036b5d218943ced5f79'
-        test "$(sha256sum build-support/pharmy-132/security.enc | cut -d ' ' -f 1)" = 'a8e5679384a731df59a3e18064d6f2f6e01d7a7e199db5993313127da61b4e67'
-        printf '%s' 'WN9lgh+P6NRdtH1ejGBg0VCnC6DETqYntxHJceL2lXHti8YD2aqU832lPq1Lrn3clk0INoYDM3wCVPLh1nC6mhbSnSGq+xtqzfQ4OqRnFJIwCoDxOthDZ+OeCHSFn8bFWb8RQfAuvIvRDfKfg1SNCGQlW9VRn2uLeD2sqErQeCoDhZt4y6U9GWCxYDviHJWTMxfFw5Ziz07paY6PCluRLUbXMik8Zz12v2JEYRl6ifNZXu9vxnkwX0hNOcUL4v8Cs6ghKMocQMpNzU+8y/tj3LzT7a+EbDKx8G4Y4ORRjott83xzPVclTVjS8O99F5YZNQW9+zxtmM7VcBmNRRi5Gw==' | base64 -d > "$RUNNER_TEMP/iso.wrap"
+        test "$(sha256sum build-support/pharmy-132/security.enc | cut -d ' ' -f 1)" = '86ae81b8cb7fb03c39f418081be839fb0602a0471064ed9ee2028bb3f05a038a'
+        printf '%s' 'N59KwrRC+1rg4ozGAYjkRcT7krWtt+mBw6M9uAA5pwSWkzhe9FjcqJGzQE+UicsLugujrCysXreLDFYZT2wfchNhEukgZfE8IKxdezrn57vA+CuIEdxfOWC5SdwKoHDhxmeVDop+cE3fKnR36VRFs/6skWUYwjO4K/SIpfNvGlusz9V07tKpc1wytks9LbLbc3Q7elM7VGBYsll9zc+9bt6BABITKEkMbIMm3f/MWv6ba59owquK46XJx2ISZurRKjM3B6xhbz42FvLiEDrpK5OAaSo7T9WaisH0xuozY8PNJKx75NignjhMnbdln6KzDEcWn5EUXyw9BQ+T+IW1nw==' | base64 -d > "$RUNNER_TEMP/iso.wrap"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/iso.wrap" "$RUNNER_TEMP/iso.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/iso.key" build-support/pharmy-132/security.enc "$RUNNER_TEMP/iso.zip"
         rm -f "$RUNNER_TEMP/iso.key" "$RUNNER_TEMP/iso.wrap"
-        test "$(sha256sum "$RUNNER_TEMP/iso.zip" | cut -d ' ' -f 1)" = '0b6642247ba7637bb9a30f25cadc7b2739b59a5a85bcb74eb1f43e89df0a84f1'
+        test "$(sha256sum "$RUNNER_TEMP/iso.zip" | cut -d ' ' -f 1)" = '488a3a304261387a57aeb85e95226c33aa173594362599e367dbc5dfb3d4af4f'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
