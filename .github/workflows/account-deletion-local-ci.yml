@@ -1,4 +1,4 @@
-name: PharmaTop account-deletion local synthetic full stack
+name: PharmaTop account-deletion 30-day grace and two-step local synthetic stack
 'on':
   workflow_dispatch: {}
   push:
@@ -35,10 +35,10 @@ jobs:
         trap 'rm -f "$KEYSTORE" "$RUNNER_TEMP/local-ci.key" "$RUNNER_TEMP/local-ci.zip"' EXIT
         printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
         javac -d "$RUNNER_TEMP" build-support/PrivateBuildEnvelope.java
-        test "$(sha256sum build-support/deletion-local-ci/package.enc | cut -d ' ' -f 1)" = 'a1375bb8d4e89235e6ad4aecd6ac36218def47443253408c4883325a876c6959'
+        test "$(sha256sum build-support/deletion-local-ci/package.enc | cut -d ' ' -f 1)" = '5bef00cad705859cd1f01699d617735b3c98dcc10db66242ddaf90e76b5670b6'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/deletion-local-ci/package.wrap "$RUNNER_TEMP/local-ci.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/local-ci.key" build-support/deletion-local-ci/package.enc "$RUNNER_TEMP/local-ci.zip"
-        test "$(sha256sum "$RUNNER_TEMP/local-ci.zip" | cut -d ' ' -f 1)" = 'de9dbd3dd24a3318e1eb40f16be6d1c01267bc8cffad4f82ba0de7134d8368d1'
+        test "$(sha256sum "$RUNNER_TEMP/local-ci.zip" | cut -d ' ' -f 1)" = '8a0f3f08990a8dddde8f1a770f33e2d335efcbcaf9bd9652c221597c82db3865'
         mkdir -m 700 "$RUNNER_TEMP/deletion-local-ci"
         unzip -q "$RUNNER_TEMP/local-ci.zip" -d "$RUNNER_TEMP/deletion-local-ci"
         test -f "$RUNNER_TEMP/deletion-local-ci/local-ci/run-local-stack.sh"
@@ -81,7 +81,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-Deletion-Local-Synthetic-Results
+        name: PharmaTop-Deletion-Grace30-Local-Synthetic-Results
         path: protected-deletion-evidence/
         if-no-files-found: ignore
         retention-days: 1
