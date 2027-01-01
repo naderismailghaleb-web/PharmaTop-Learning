@@ -1,9 +1,9 @@
-name: Android 1.0 internal 132 - Pharmy sound design and playback checks
+name: Android 1.0 internal 133 - Placement, audio and privacy
 'on':
   workflow_dispatch: {}
   push:
     branches:
-    - integration/android-132-audio
+    - integration/android-133-placement
     paths:
     - .github/workflows/qa-v140-final.yml
 permissions:
@@ -154,12 +154,12 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/nav-130.key" "$RUNNER_TEMP/nav-130.enc" "$RUNNER_TEMP/nav-130.zip"
         rm -f "$RUNNER_TEMP/nav-130.key" "$RUNNER_TEMP/nav-130.enc" "$RUNNER_TEMP/nav-130.wrap"
         test "$(sha256sum "$RUNNER_TEMP/nav-130.zip" | cut -d ' ' -f 1)" = 'a2632fa88ba84b5edb707349a786045ef4a91f35f11348b164d97a573711cef9'
-        test "$(sha256sum build-support/pharmy-132/audio.enc | cut -d ' ' -f 1)" = '5cea1891516aca01dcddca6776886044c5a44b3e226e7e75ebd349cd753a6846'
-        printf '%s' 'UfQXxG/STCBLz2h80LdAv2B2KvRLsuOeEFr0QRWkAYTuiLGNWYM1D966CjT9DWWnraZFlmjCLuTm0MS73zUFK1+ZYB9i0ajRFZi9nl7fMs1nt5ATQxho/glvPcGIufJzjuO0CvaI1XEqWg4Kn0dFacAFQ6/7beK8/XhTMwcApr3ExoqwtdTIoMJELur39ecC+Bam28S2BHrP/EbcwUUBYbgpAtMHUbQ/eLv/gqM5CkosY1pt+3ICWttZPPtfZzlHaQrSd+1tU/0//77Q6YHGYCps37Qzws95/XlNKTO7jBQwkR4k/1vH5hcguulDifOLG/fRL4DTKPua2NYCvVulyg==' | base64 -d > "$RUNNER_TEMP/sfx.wrap"
+        test "$(sha256sum build-support/pharmy-133/audio.enc | cut -d ' ' -f 1)" = 'd25501fcc7f2a044ed318aac784a000abb6bd6a49af024f02eb9373f30b9eb57'
+        printf '%s' 'G8XPpMbAk4LwTZthNsjBJKZkAYO4VCQd4rCuZKTAIgOVvOj4Pqp+EHmO3DsceHsiYNrPBUUvlpndkr5EppGHTk3XNxwXvQTgQPyqSmRdMYfER43k/ud6HFOgWN3op2yLazevMKAvkOJrT2oLOHdDY4esqzYi5gMyw45l0HBJiCvFV+ShUWaw29k+mNvuqsH/3rCjo/q/B7e5mfpen5Sd1bvSuMYzfpcLu9pqnvFfnfx18fMY9glNzSyq9oQRxC7CmbKbZnXF4oC2ApI3QvuupfJC4Aq5rhKzX2zIzdmWAwSYkTzGfCGZg+O/fHupW5urqjZMjKTFWK/DYSxyKWLwqw==' | base64 -d > "$RUNNER_TEMP/sfx.wrap"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/sfx.wrap" "$RUNNER_TEMP/sfx.key"
-        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/sfx.key" build-support/pharmy-132/audio.enc "$RUNNER_TEMP/sfx.zip"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/sfx.key" build-support/pharmy-133/audio.enc "$RUNNER_TEMP/sfx.zip"
         rm -f "$RUNNER_TEMP/sfx.key" "$RUNNER_TEMP/sfx.wrap"
-        test "$(sha256sum "$RUNNER_TEMP/sfx.zip" | cut -d ' ' -f 1)" = '1dbb1d9830157af2a7931e0a7a07c03c580654f9ebc04036b5d218943ced5f79'
+        test "$(sha256sum "$RUNNER_TEMP/sfx.zip" | cut -d ' ' -f 1)" = 'f9b61b5b02ac55e78c5b3737b6d5fa98263f65b5dbc75e6b1b804e9315f6c211'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -341,7 +341,7 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 132').replace("versionName '1.5.4'","versionName '1.0'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 133').replace("versionName '1.5.4'","versionName '1.0'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         mkdir -p "$RUNNER_TEMP/pt-v157"
@@ -378,10 +378,11 @@ jobs:
         unzip -q "$SFX.zip" -d "$SFX"
         python3 "$SFX/apply.py" "$S"
         node "$SFX/test.cjs" "$S/app/src/main/assets"
-        # The shared test harness expects an output directory as its first argument.
-        sed -e '/^src=Path(sys.argv\[1\]).read_text()/a sys.argv[1]=str(Path(sys.argv[1]).parent / "audio-qa")' -e 's/time.sleep(.6);before=playing()/time.sleep(2.5);before=playing()/' "$SFX/audio-test.py" > "$RUNNER_TEMP/audio-test.py"
-        grep -Fq ' / "audio-qa")' "$RUNNER_TEMP/audio-test.py"
-        python3 -m py_compile "$RUNNER_TEMP/audio-test.py"
+        python3 "$SFX/place.py" "$S/app/src/main/assets"
+        python3 "$SFX/privacy.py" "$S"
+        node "$SFX/placement.cjs" "$S/app/src/main/assets"
+        cp "$SFX/audio-test.py" "$RUNNER_TEMP/audio-test.py"
+        cp "$SFX/level-qa.py" "$RUNNER_TEMP/level-qa.py"
         rm -rf "$SFX" "$SFX.zip"
         node --check "$S/app/src/main/assets/game-expansion-v091.js"
         node --check "$S/app/src/main/assets/pt-hub/journey-units-v150.js"
@@ -479,7 +480,7 @@ jobs:
         "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='132' versionName='1.0'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='133' versionName='1.0'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Encrypt verified signed candidate for owner
@@ -499,7 +500,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-132-Sound-Signed-Private
+        name: PharmaTop-133-Placement-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -683,6 +684,11 @@ jobs:
         fi
         adb shell am force-stop co.pharmatop.learning
         adb shell pm clear co.pharmatop.learning
+        if ! "$RUNNER_TEMP/pt-vpqa-python/bin/python" "$RUNNER_TEMP/level-qa.py" source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py; then
+          overall=1
+        fi
+        adb shell am force-stop co.pharmatop.learning
+        adb shell pm clear co.pharmatop.learning
         adb shell settings put global animator_duration_scale 0
         if ! adb shell am instrument -w co.pharmatop.learning.test/co.pharmatop.learning.RxInlineInstrumentation | tee "$RUNNER_TEMP/pt-visual/rx-inline-native.txt"; then overall=1; fi
         if ! grep -q 'RX_INLINE_NATIVE_PASS' "$RUNNER_TEMP/pt-visual/rx-inline-native.txt"; then overall=1; fi
@@ -842,7 +848,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-132-Sound-Visual-${{ matrix.profile }}
+        name: PharmaTop-133-Placement-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
