@@ -17,7 +17,8 @@ insertion=r"""
     // The wave cue is owned by the visible welcome presentation, not a narrow
     // onDraw time window. A slow frame cannot silently miss its scheduled cue.
     private android.view.ViewTreeObserver.OnPreDrawListener cuePreDraw;
-    private final Runnable welcomeCue = () -> {
+    private final Runnable welcomeCue = this::dispatchWelcomeCue;
+    private void dispatchWelcomeCue(){
         if (soundSent || reduced || frozen || !isAttachedToWindow() || !isShown()
                 || getWindowVisibility()!=android.view.View.VISIBLE) return;
         soundSent=true;
@@ -28,7 +29,7 @@ insertion=r"""
             c=n;
         }
         if(c instanceof MainActivity)((MainActivity)c).onPharmyWave();
-    };
+    }
     @Override protected void onAttachedToWindow(){
         super.onAttachedToWindow();
         if(soundSent || reduced || frozen)return;
