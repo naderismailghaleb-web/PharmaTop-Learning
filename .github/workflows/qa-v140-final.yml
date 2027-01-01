@@ -1,9 +1,9 @@
-name: Android 1.0 internal 133 - Placement, audio and privacy
+name: Android 1.0 internal 134 - Android release checks
 'on':
   workflow_dispatch: {}
   push:
     branches:
-    - integration/android-133-placement
+    - integration/android-134-release
     paths:
     - .github/workflows/qa-v140-final.yml
 permissions:
@@ -154,12 +154,12 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/nav-130.key" "$RUNNER_TEMP/nav-130.enc" "$RUNNER_TEMP/nav-130.zip"
         rm -f "$RUNNER_TEMP/nav-130.key" "$RUNNER_TEMP/nav-130.enc" "$RUNNER_TEMP/nav-130.wrap"
         test "$(sha256sum "$RUNNER_TEMP/nav-130.zip" | cut -d ' ' -f 1)" = 'a2632fa88ba84b5edb707349a786045ef4a91f35f11348b164d97a573711cef9'
-        test "$(sha256sum build-support/pharmy-133/audio.enc | cut -d ' ' -f 1)" = 'd25501fcc7f2a044ed318aac784a000abb6bd6a49af024f02eb9373f30b9eb57'
-        printf '%s' 'G8XPpMbAk4LwTZthNsjBJKZkAYO4VCQd4rCuZKTAIgOVvOj4Pqp+EHmO3DsceHsiYNrPBUUvlpndkr5EppGHTk3XNxwXvQTgQPyqSmRdMYfER43k/ud6HFOgWN3op2yLazevMKAvkOJrT2oLOHdDY4esqzYi5gMyw45l0HBJiCvFV+ShUWaw29k+mNvuqsH/3rCjo/q/B7e5mfpen5Sd1bvSuMYzfpcLu9pqnvFfnfx18fMY9glNzSyq9oQRxC7CmbKbZnXF4oC2ApI3QvuupfJC4Aq5rhKzX2zIzdmWAwSYkTzGfCGZg+O/fHupW5urqjZMjKTFWK/DYSxyKWLwqw==' | base64 -d > "$RUNNER_TEMP/sfx.wrap"
+        test "$(sha256sum build-support/pharmy-134/audio.enc | cut -d ' ' -f 1)" = '4aa52f3f7405fec68d2cbb1e2b8285c4c81650301356dd49afb3f6161aa243d4'
+        printf '%s' 'LquDi2NA+9pJQFO7a1+3tqYvcADR5LIATGBulL54jTAH04MOJIWo9QnYE9VoLADolcJ0mpjq5gfaBF9ogqOaqbAHK196pMJH6+LRavO0LBtQKISLIeO7btqbejPFpmWAuztlVAvg/sYUXsCXKvpVoUvqpDSEaP1mJkEUrzFZ4Tp2e9lksy0FQMkGKl88LhFpXdjpPLMstvtuZqcqaa+xii1OzekP4t7tI5msRYt2F1pqsqC124KyLBzpNBpFZ9BF+JnuFYr5nT6vjG3N1HMM8TV3deUGqNTo7a8XV+q8M0Idi6tvawfvpeae/2Z93T6MwHrZC5LUsV6KyquXHTE7DA==' | base64 -d > "$RUNNER_TEMP/sfx.wrap"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/sfx.wrap" "$RUNNER_TEMP/sfx.key"
-        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/sfx.key" build-support/pharmy-133/audio.enc "$RUNNER_TEMP/sfx.zip"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/sfx.key" build-support/pharmy-134/audio.enc "$RUNNER_TEMP/sfx.zip"
         rm -f "$RUNNER_TEMP/sfx.key" "$RUNNER_TEMP/sfx.wrap"
-        test "$(sha256sum "$RUNNER_TEMP/sfx.zip" | cut -d ' ' -f 1)" = 'f9b61b5b02ac55e78c5b3737b6d5fa98263f65b5dbc75e6b1b804e9315f6c211'
+        test "$(sha256sum "$RUNNER_TEMP/sfx.zip" | cut -d ' ' -f 1)" = '6541994569835ac32003532238619b4c3f04060ebcef63c8f990373541ae9120'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -341,7 +341,7 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 133').replace("versionName '1.5.4'","versionName '1.0'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 134').replace("versionName '1.5.4'","versionName '1.0'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         mkdir -p "$RUNNER_TEMP/pt-v157"
@@ -447,7 +447,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
     - name: Build Release APK
       working-directory: source/PharmaTop-Learning
-      run: gradle --no-daemon :app:assembleRelease
+      run: gradle --no-daemon :app:assembleRelease :app:bundleRelease
       if: matrix.profile == 'pixel_2'
     - name: Sign Release APK
       env:
@@ -478,9 +478,13 @@ jobs:
           "$RUNNER_TEMP/aligned.apk"
 
         "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
+        BUNDLE="source/PharmaTop-Learning/app/build/outputs/bundle/release/app-release.aab"
+        test -s "$BUNDLE"
+        jarsigner -keystore "$KEYSTORE" -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD -signedjar "$RUNNER_TEMP/PharmaTop.aab" "$BUNDLE" "$KEY_ALIAS"
+        jarsigner -verify "$RUNNER_TEMP/PharmaTop.aab" | grep -F 'jar verified.'
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='133' versionName='1.0'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='134' versionName='1.0'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Encrypt verified signed candidate for owner
@@ -492,6 +496,9 @@ jobs:
         printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
         printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVOVENDQXAyZ0F3SUJBZ0lVUGNPZk9FN29HUXRWYVdFQ3Nsa2ZWeUg2UGNFd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0tqRW9NQ1lHQTFVRUF3d2ZVR2hoY20xaFZHOXdJR2x1ZEdWeWJtRnNJREV6TUNCa1pXeHBkbVZ5ZVRBZQpGdzB5TnpBeE1ERXdPVEUzTWpGYUZ3MHlOekF4TURZd09URTNNakZhTUNveEtEQW1CZ05WQkFNTUgxQm9ZWEp0CllWUnZjQ0JwYm5SbGNtNWhiQ0F4TXpBZ1pHVnNhWFpsY25rd2dnR2lNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUIKandBd2dnR0tBb0lCZ1FEcGJ1bGRTSGUwdisrZm5tYXh3cWR2dVczTFI1RlNVUlNQd24vV05vN1Z3QjU3Tm9INgp2YmRTMTBrUWRlUGcydGNZQXBGdTdKNGF1VWV4WS9OSlJFL2dTWXE2a1FWS0FIL3dhNURWNjIzZUlLWUFUYW1lCnQ0bFJhUGZaeGJ3ZTV0QUZqcWRLMEtaeDlGL3F4VStGK3pIb3dFY3BHREIvSDU1NXB3TEpRWjRVZmR6bU1YdlYKdTRtaUtUK01iTWs5NllrZU5nTW1XY1AwZis2VTUwbmROeW9HcmlwMHlQMTF2RndsQnQzbDQwY2ova0hDVjcyRApWRk9BLzlRY3BQNlNkRUhGNlA2VlpNanVPNGlLYlVWWk84UWRtM2pWL1ExWThWeWFLa0ZCYThrdjNSUmtOTU44CjMwelh2QytRbGdqV2RLRmFWdEVHOTBtYmMyVW9pdGhwSGFndmdOUXVra0pVQjUvcVQzbmxsdlVkNlBQYUdIblgKa3pkZDNSa1hOMGNFWExhUXA2SzJtV2U5SGZvZEo5QzYyNU5LRVl4SEx4bDdScTM4dFBxUkFaS014T3plcGw3UwpDWmI5cjFackNVUnJIVmlPaE4xM01Idm9uYjFwUDY2dWk2NDBNeUp6WmdnVUNEODNVUjF5eFNGQ1RDUW5rZjg1CkxPNDk3cUtheGFjMkVWRUNBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIKMWQ2ck1COEdBMVVkSXdRWU1CYUFGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIxZDZyTUE4R0ExVWRFd0VCL3dRRgpNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFHclgzbitKYnhHSm91bVFYazc5NlUyVU5yVFJlTDh1Cm1ETFFYcmlrZWJWV1VuVkFpSklHcS9VbEJlaG9IR3ljcitVMTJJUmd4T1ljbGVWYzcwS29kbDh4ZlF1Q3hkangKNWc1elEzdFQ0WndOSi9OSzArUW44T1hzUFUvU2owRnhrWlpCVEtnbkZrcVhyYnFXejNFYTVWaHBqNXJSZ0JnVwp6NlBHY0YyU3ZpRlY5cng5MWg0TmQzQ2JUVGVhUi95RjYrU2lWTFE2YmpRMmRNcHU2N2tlOEJuTzI5L0luUTA0Ck8wUlJrcEQvU2xZWVpDaXN5Zy9qSXdVdTRFODdzWmRDejh6Zlp6WFBoaEcyUGNJNFhIYXc1TXFIWWduelhmNE8KVG8zQnJjU1ViZk56RTk5TVU1U3A2d1lJaXJKdHJkZU96SXRIdlc5K3dKL2hUSk1MTENYRXp5WEhDQUtteks0dwp2ZXJleVFLUXNUZitnZzg2UVFCQUZRV0ZlWVVZSjgyL2xKR3ZRWTdRM3VFL09VUXRSMjl2WnNLanEram9pZzN2CkpQN0xDU25DRmwrMTc4RzJ3NDlrcDFiUjZraE9XbEtXdDdtdFA0MnAzeGxCSlZjQ1JaUHNwVFBoZDRlMjZrTDQKZ1BXZk83WVB2R2hTMWtydUlldEtlci92cjNyc0hCNzhHZz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/nav-130-delivery.crt.pem"
         openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.0.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/nav-130-delivery.crt.pem"
+        openssl cms -encrypt -aes-256-gcm -binary -in "$RUNNER_TEMP/PharmaTop.aab" -outform DER -out protected-output/PharmaTop.aab.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/nav-130-delivery.crt.pem"
+        sha256sum "$RUNNER_TEMP/PharmaTop.aab" | cut -d ' ' -f 1 > protected-output/aab-sha256.txt
+        rm -f "$RUNNER_TEMP/PharmaTop.aab"
         rm -f "$RUNNER_TEMP/nav-130-delivery.crt.pem"
         test -s protected-output/PharmaTop-Learning-v1.0.apk.cms
         sha256sum PharmaTop-Learning.apk | cut -d ' ' -f 1 > protected-output/apk-sha256.txt
@@ -500,7 +507,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-133-Placement-Signed-Private
+        name: PharmaTop-134-Release-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -848,7 +855,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-133-Placement-Visual-${{ matrix.profile }}
+        name: PharmaTop-134-Release-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
