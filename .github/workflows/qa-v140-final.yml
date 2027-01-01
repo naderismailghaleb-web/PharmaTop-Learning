@@ -556,15 +556,6 @@ jobs:
         cp "$RUNNER_TEMP/pt-v150/qa/native_virtual_v150.py" tests/maestro/native_virtual.py
         cp "$RUNNER_TEMP/pt-v150/qa/native_motion_v150.py" tests/maestro/native_motion_v150.py
         cp "$RUNNER_TEMP/pt-v150/qa/native_journey_v150.py" tests/maestro/native_journey_v150.py
-        # Validate the relocated zero-XP explanation and the selected unit at the end of the test.
-        python3 - <<'PY_GOAL'
-        from pathlib import Path
-        p=Path('tests/maestro/native_journey_v150.py')
-        s=p.read_text()
-        old="'لا يمنح نقاطًا' in text('#ptPlacementResult')"
-        assert s.count(old)==1
-        p.write_text(s.replace(old,"'الوحدة 1.' in text('#ptPlacementResult') and 'أو تحصل على نقاط' in text('#ptPlacementPanel .sub')"))
-        PY_GOAL
         python3 "$RUNNER_TEMP/pt-v154/qa/apply_debug.py" tests/maestro
         python3 - <<'PY_QA_ONLY'
         import base64,hashlib
@@ -625,6 +616,18 @@ jobs:
         s=s.replace(marker,'time.sleep(2.5);'+marker)
         p.write_text(s)
         PY_PERSIST
+        # Validate the relocated zero-XP explanation and the selected unit at the end of the test.
+        python3 - <<'PY_GOAL'
+        from pathlib import Path
+        p=Path('tests/maestro/native_journey_v150.py')
+        s=p.read_text()
+        lines=s.splitlines(keepends=True)
+        ix=[i for i,line in enumerate(lines) if '#ptPlacementResult' in line and 'assert' in line and 'أساسيات' in line and 'يمنح' in line]
+        assert len(ix)==1
+        i=ix[0]; indent=lines[i].split('assert')[0]
+        lines[i]=indent+"assert 'أساسيات' in text('#ptPlacementResult') and 'الوحدة 1.' in text('#ptPlacementResult') and 'أو تحصل على نقاط' in text('#ptPlacementPanel .sub')\n"
+        p.write_text(''.join(lines))
+        PY_GOAL
         node --check app/src/main/assets/account.js
         gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
         test -s app/build/outputs/apk/debug/app-debug.apk
