@@ -1,4 +1,4 @@
-name: Android first public-version candidate — smooth mascot and locked previews
+name: Android 1.0 internal 129 performance candidate (unchanged native QA)
 'on':
   workflow_dispatch: {}
   push:
@@ -142,6 +142,12 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v158.key" build-support/android-v158-refinement/overlay.enc "$RUNNER_TEMP/pt-v158.zip"
         rm -f "$RUNNER_TEMP/pt-v158.key"
         test "$(sha256sum "$RUNNER_TEMP/pt-v158.zip" | cut -d ' ' -f 1)" = '992d8c692305574e0d77bd58d8aabb109cfae0a0823a00d9400a58040c09a44d'
+        test "$(sha256sum build-support/android-v159-perf/overlay.enc | cut -d ' ' -f 1)" = '34131fc75b4d3da3ee134f52234549e23a653f3bce4d82c7223150af213dc07b'
+        test "$(sha256sum build-support/android-v159-perf/overlay-key-wrapped.bin | cut -d ' ' -f 1)" = 'c7c2d633ec0062de4a62e542447d788fee954e79f2c26c654deff26a87c0d91f'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/android-v159-perf/overlay-key-wrapped.bin "$RUNNER_TEMP/pt-v159.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-v159.key" build-support/android-v159-perf/overlay.enc "$RUNNER_TEMP/pt-v159.zip"
+        rm -f "$RUNNER_TEMP/pt-v159.key"
+        test "$(sha256sum "$RUNNER_TEMP/pt-v159.zip" | cut -d ' ' -f 1)" = '4e15747a806da3edb3997bce8c6e3834dd62faa2bea95dc987ac595cdcc49a62'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -323,7 +329,7 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 128').replace("versionName '1.5.4'","versionName '1.0'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 129').replace("versionName '1.5.4'","versionName '1.0'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         mkdir -p "$RUNNER_TEMP/pt-v157"
@@ -346,6 +352,11 @@ jobs:
         node --check "$S/app/src/main/assets/pt-hub/journey-units-v150.js"
         node "$RUNNER_TEMP/pt-v158/context-mock.js" "$S/app/src/main/assets/pharmy-new/companion.js" "$S/app/src/main/assets/pharmy-new/pharmy-motion-core.js"
         rm -rf "$RUNNER_TEMP/pt-v158" "$RUNNER_TEMP/pt-v158.zip"
+        mkdir -p "$RUNNER_TEMP/pt-v159"
+        unzip -q "$RUNNER_TEMP/pt-v159.zip" -d "$RUNNER_TEMP/pt-v159"
+        python3 "$RUNNER_TEMP/pt-v159/apply.py" "$S"
+        node --check "$S/app/src/main/assets/game-expansion-v091.js"
+        node --check "$S/app/src/main/assets/pt-hub/journey-units-v150.js"
         cp "$RUNNER_TEMP/pt-v142-virtual/08-virtual-pharmacy.yaml" "$S/tests/maestro/08-virtual-pharmacy.yaml"
         node --check "$S/app/src/main/assets/pt-hub/virtual-care-v142.js"
         node --check "$S/app/src/main/assets/virtual-scene-v085.js"
@@ -440,7 +451,7 @@ jobs:
         "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='128' versionName='1.0'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='129' versionName='1.0'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Encrypt verified signed candidate for owner
@@ -458,7 +469,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v158-FinalQA-Signed-Private
+        name: PharmaTop-v159-FinalQA-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -525,6 +536,7 @@ jobs:
         cp "$RUNNER_TEMP/pt-v154/qa/widget_registration.py" tests/maestro/widget_registration.py
         python3 "$RUNNER_TEMP/pt-v154/v152-rx-inline/qa/install_native_instrumentation.py" .
         cp "$RUNNER_TEMP/pt-v157/transfer/native_transfer_v157.py" tests/maestro/native_transfer_v157.py
+        rm -rf "$RUNNER_TEMP/pt-v159" "$RUNNER_TEMP/pt-v159.zip"
         bash "$RUNNER_TEMP/pt-v157/context-ci-debug.sh" . "$RUNNER_TEMP/pt-v157"
         test "$(sha256sum "$GITHUB_WORKSPACE/build-support/android-v157-handoff/qa-startup-barrier.py" | cut -d ' ' -f 1)" = '95456f4d5049789972a8f4cec19e6879dbdf387baef1f360c6139991198042e3'
         python3 "$GITHUB_WORKSPACE/build-support/android-v157-handoff/qa-startup-barrier.py" tests/maestro/native_journey_v150.py tests/maestro/native_motion_v150.py
@@ -755,7 +767,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-v158-FinalQA-Visual-${{ matrix.profile }}
+        name: PharmaTop-v159-FinalQA-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
