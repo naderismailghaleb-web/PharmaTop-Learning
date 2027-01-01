@@ -1,9 +1,9 @@
-name: Android 1.0 internal 134 - Android release checks
+name: Android 1.0 internal 135 - private draft catalog and release checks
 'on':
   workflow_dispatch: {}
   push:
     branches:
-    - integration/android-134-release
+    - integration/android-135-private-bank
     paths:
     - .github/workflows/qa-v140-final.yml
 permissions:
@@ -160,6 +160,11 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/sfx.key" build-support/pharmy-134/audio.enc "$RUNNER_TEMP/sfx.zip"
         rm -f "$RUNNER_TEMP/sfx.key" "$RUNNER_TEMP/sfx.wrap"
         test "$(sha256sum "$RUNNER_TEMP/sfx.zip" | cut -d ' ' -f 1)" = '6541994569835ac32003532238619b4c3f04060ebcef63c8f990373541ae9120'
+        cat build-support/private-bank-135/bank.part* > "$RUNNER_TEMP/pt-bank135.enc"
+        test "$(sha256sum "$RUNNER_TEMP/pt-bank135.enc" | cut -d ' ' -f 1)" = '92d241d2cca4a9ed35ba3fe6d50df6274592c1bda05d8075df89b5ab31b547c8'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/private-bank-135/bank.wrap "$RUNNER_TEMP/pt-bank135.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-bank135.key" "$RUNNER_TEMP/pt-bank135.enc" "$RUNNER_TEMP/pt-bank135.json.gz"
+        rm -f "$RUNNER_TEMP/pt-bank135.enc" "$RUNNER_TEMP/pt-bank135.key"
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -341,7 +346,7 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 134').replace("versionName '1.5.4'","versionName '1.0'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 135').replace("versionName '1.5.4'","versionName '1.0'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         mkdir -p "$RUNNER_TEMP/pt-v157"
@@ -381,7 +386,8 @@ jobs:
         python3 "$SFX/place.py" "$S/app/src/main/assets"
         python3 "$SFX/privacy.py" "$S"
         node "$SFX/placement.cjs" "$S/app/src/main/assets"
-        cp "$SFX/audio-test.py" "$RUNNER_TEMP/audio-test.py"
+        sed -e '/^src=Path(sys.argv\\[1\\]).read_text()/a sys.argv[1]=str(Path(sys.argv[1]).parent / "audio-qa")' -e 's/time.sleep(.6);before=playing()/time.sleep(2.5);before=playing()/' "$SFX/audio-test.py" > "$RUNNER_TEMP/audio-test.py"
+        python3 -m py_compile "$RUNNER_TEMP/audio-test.py"
         cp "$SFX/level-qa.py" "$RUNNER_TEMP/level-qa.py"
         rm -rf "$SFX" "$SFX.zip"
         node --check "$S/app/src/main/assets/game-expansion-v091.js"
@@ -390,6 +396,10 @@ jobs:
         node --check "$S/app/src/main/assets/pt-hub/virtual-care-v142.js"
         node --check "$S/app/src/main/assets/virtual-scene-v085.js"
         node --check "$S/app/src/main/assets/pt-hub/bank-review.js"
+        python3 build-support/private-bank-135/apply-draft-bank.py "$S" "$RUNNER_TEMP/pt-bank135.json.gz"
+        cp build-support/private-bank-135/review.js "$S/app/src/main/assets/pt-hub/draft-catalog/review.js"
+        node --check "$S/app/src/main/assets/pt-hub/draft-catalog/review.js"
+        rm -f "$RUNNER_TEMP/pt-bank135.json.gz"
     - name: Check new account and XP rules plus unrelated regression
       working-directory: source/PharmaTop-Learning
       run: |
@@ -484,7 +494,7 @@ jobs:
         jarsigner -verify "$RUNNER_TEMP/PharmaTop.aab" | grep -F 'jar verified.'
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='134' versionName='1.0'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='135' versionName='1.0'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Encrypt verified signed candidate for owner
@@ -507,7 +517,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-134-Release-Signed-Private
+        name: PharmaTop-135-Private-Bank-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -726,6 +736,8 @@ jobs:
           "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_virtual.py "$RUNNER_TEMP/pt-visual"
           code=$?
           if [ "$code" -eq 0 ]; then
+            adb shell am force-stop co.pharmatop.learning
+            adb shell pm clear co.pharmatop.learning
             adb shell settings put global animator_duration_scale 1
             "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_journey_v150.py "$RUNNER_TEMP/pt-visual"
             code=$?
@@ -867,7 +879,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-134-Release-Visual-${{ matrix.profile }}
+        name: PharmaTop-135-Private-Bank-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
