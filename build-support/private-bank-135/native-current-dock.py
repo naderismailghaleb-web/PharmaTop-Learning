@@ -10,7 +10,15 @@ helper="""def current_web_bounds():
    r=bounds(n)
    if r:return r
  return None
-def dock_more_bounds():
+def dom_physical_bounds(selector):
+ p=js("(s=>{let e=document.querySelector(s);if(!e||e.disabled||e.closest('[hidden]'))return null;let r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;if(x<0||y<0||x>=innerWidth||y>=innerHeight)return null;let h=document.elementFromPoint(x,y);return h&&(h===e||e.contains(h))?{x,y,w:innerWidth}:null})("+json.dumps(selector)+")")
+ wb=current_web_bounds()
+ if not p or not wb:return None
+ scale=(wb[2]-wb[0])/p['w'];x=round(wb[0]+p['x']*scale);y=round(wb[1]+p['y']*scale)
+ if not (wb[0]<=x<wb[2] and wb[1]<=y<wb[3]):return None
+ return [x-1,y-1,x+1,y+1]
+def dock_more_bounds(prefer_dom=False):
+ if prefer_dom:return dom_physical_bounds('#ptNavMore')
  root=ui_tree(); candidates=[];max_y=0
  for n in root.iter('node'):
   r=bounds(n)
@@ -19,13 +27,17 @@ def dock_more_bounds():
   labels=[(n.get('text') or '').strip(),(n.get('content-desc') or '').strip()]
   if 'المزيد' in labels:candidates.append(r)
  candidates=[r for r in candidates if (r[1]+r[3])/2>=max_y*.7]
- if not candidates:return None
+ if not candidates:return dom_physical_bounds('#ptNavMore')
  # Use the currently visible bottom-labelled element, not cached WebView geometry.
  return max(candidates,key=lambda r:(r[1]+r[3])/2)
 def click_native_more():
+ if visible('#ptDockExpand'):
+  r=wait(lambda:dom_physical_bounds('#ptDockExpand'),'visible collapsed dock button',12)
+  adb('shell','input','tap',str((r[0]+r[2])//2),str((r[1]+r[3])//2))
+  wait(lambda:visible('#ptNavMore') and not visible('#ptDockExpand'),'user expanded dock',12)
  before=visible('#ptMoreRx')
  for attempt in range(2):
-  r=wait(dock_more_bounds,'visible Android dock More label',15)
+  r=wait(lambda:dock_more_bounds(attempt==1),'visible current dock More physical bounds',15)
   adb('shell','input','tap',str((r[0]+r[2])//2),str((r[1]+r[3])//2))
   try:
    wait(lambda:visible('#ptMoreRx')!=before,'actual More sheet transition',6)
