@@ -1,9 +1,9 @@
-name: Android 1.0 internal 132 - Pharmy sound design and playback checks
+name: Android 132 internal privacy regression checks
 'on':
   workflow_dispatch: {}
   push:
     branches:
-    - integration/android-132-audio
+    - integration/android-132-privacy
     paths:
     - .github/workflows/qa-v140-final.yml
 permissions:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   qa:
     runs-on: ubuntu-22.04
-    timeout-minutes: 50
+    timeout-minutes: 12
     steps:
     - name: Checkout
       uses: actions/checkout@v6
@@ -160,6 +160,12 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/sfx.key" build-support/pharmy-132/audio.enc "$RUNNER_TEMP/sfx.zip"
         rm -f "$RUNNER_TEMP/sfx.key" "$RUNNER_TEMP/sfx.wrap"
         test "$(sha256sum "$RUNNER_TEMP/sfx.zip" | cut -d ' ' -f 1)" = '1dbb1d9830157af2a7931e0a7a07c03c580654f9ebc04036b5d218943ced5f79'
+        test "$(sha256sum build-support/pharmy-132/security.enc | cut -d ' ' -f 1)" = 'a8e5679384a731df59a3e18064d6f2f6e01d7a7e199db5993313127da61b4e67'
+        printf '%s' 'WN9lgh+P6NRdtH1ejGBg0VCnC6DETqYntxHJceL2lXHti8YD2aqU832lPq1Lrn3clk0INoYDM3wCVPLh1nC6mhbSnSGq+xtqzfQ4OqRnFJIwCoDxOthDZ+OeCHSFn8bFWb8RQfAuvIvRDfKfg1SNCGQlW9VRn2uLeD2sqErQeCoDhZt4y6U9GWCxYDviHJWTMxfFw5Ziz07paY6PCluRLUbXMik8Zz12v2JEYRl6ifNZXu9vxnkwX0hNOcUL4v8Cs6ghKMocQMpNzU+8y/tj3LzT7a+EbDKx8G4Y4ORRjott83xzPVclTVjS8O99F5YZNQW9+zxtmM7VcBmNRRi5Gw==' | base64 -d > "$RUNNER_TEMP/iso.wrap"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/iso.wrap" "$RUNNER_TEMP/iso.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/iso.key" build-support/pharmy-132/security.enc "$RUNNER_TEMP/iso.zip"
+        rm -f "$RUNNER_TEMP/iso.key" "$RUNNER_TEMP/iso.wrap"
+        test "$(sha256sum "$RUNNER_TEMP/iso.zip" | cut -d ' ' -f 1)" = '0b6642247ba7637bb9a30f25cadc7b2739b59a5a85bcb74eb1f43e89df0a84f1'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -404,448 +410,28 @@ jobs:
 
         node tests/qa-email-signup.cjs .
         python3 tests/qa-email-native-contract.py .
-    - name: Setup Android SDK
-      uses: android-actions/setup-android@v4
-      with:
-        packages: platform-tools platforms;android-36 build-tools;35.0.0
-    - name: Set up Gradle
-      uses: gradle/actions/setup-gradle@v5
-      with:
-        gradle-version: '8.13'
-    - name: Compile Android debug candidate without release signing or installation
-      working-directory: source/PharmaTop-Learning
-      run: |
-        set -euo pipefail
-        gradle --no-daemon :app:assembleDebug
-        test -s app/build/outputs/apk/debug/app-debug.apk
-        echo 'Android debug compile succeeded, no app uploaded or installed.'
-    - name: Prepare release security assets
-      working-directory: source/PharmaTop-Learning
-      run: |
-        set -euo pipefail
-        python3 tests/security/test_rx_release.py
-        python3 tests/security/prepare_rx_release.py app/src/main/assets --apply
-        node tests/v079-security-ui.test.cjs
-    - name: Scan source for leaked secrets (Gitleaks pinned and redacted)
+    - name: Prepare isolated checks
       run: |
         set -euo pipefail
         umask 077
-        mkdir -p "$RUNNER_TEMP/pt-security"
-        curl -fsSL --retry 2 --max-time 90 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/pt-security/gitleaks.tgz"
-        cd "$RUNNER_TEMP/pt-security"
-        echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz' | sha256sum -c -
-        tar -xzf gitleaks.tgz gitleaks
-        set +e
-        ./gitleaks dir "$GITHUB_WORKSPACE/source/PharmaTop-Learning" --redact=100 --no-banner --max-target-megabytes=25 --report-format=json --report-path=redacted.json > scanner.log 2>&1
-        rc=$?
-        set -e
-        test "$rc" -eq 0 || test "$rc" -eq 1
-        test -f redacted.json
-        python3 "$GITHUB_WORKSPACE/source/PharmaTop-Learning/tests/security/classify_gitleaks.py" "$GITHUB_WORKSPACE/source/PharmaTop-Learning" redacted.json
-        rm -f redacted.json scanner.log
-      if: matrix.profile == 'pixel_2'
-    - name: Build Release APK
-      working-directory: source/PharmaTop-Learning
-      run: gradle --no-daemon :app:assembleRelease
-      if: matrix.profile == 'pixel_2'
-    - name: Sign Release APK
-      env:
-        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        unzip -q "$RUNNER_TEMP/iso.zip" -d "$RUNNER_TEMP/iso"
+    - name: Test student isolation with synthetic records in temporary PostgreSQL
       run: |
         set -euo pipefail
-        umask 077
-
-        KEYSTORE="$RUNNER_TEMP/PharmaTop-Learning.jks"
-        trap 'rm -f "$KEYSTORE"' EXIT
-
-        printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
-
-        TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-        APK="source/PharmaTop-Learning/app/build/outputs/apk/release/app-release-unsigned.apk"
-
-        "$TOOLS/zipalign" -P 16 -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
-
-        "$TOOLS/apksigner" sign \
-          --ks "$KEYSTORE" \
-          --ks-key-alias "$KEY_ALIAS" \
-          --ks-pass env:KEYSTORE_PASSWORD \
-          --key-pass env:KEY_PASSWORD \
-          --out PharmaTop-Learning.apk \
-          "$RUNNER_TEMP/aligned.apk"
-
-        "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
-        python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
-        grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='132' versionName='1.0'"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
-      if: matrix.profile == 'pixel_2'
-    - name: Encrypt verified signed candidate for owner
-      if: matrix.profile == 'pixel_2'
-      run: |
-        set -euo pipefail
-        umask 077
-        mkdir -p protected-output
-        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
-        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVOVENDQXAyZ0F3SUJBZ0lVUGNPZk9FN29HUXRWYVdFQ3Nsa2ZWeUg2UGNFd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0tqRW9NQ1lHQTFVRUF3d2ZVR2hoY20xaFZHOXdJR2x1ZEdWeWJtRnNJREV6TUNCa1pXeHBkbVZ5ZVRBZQpGdzB5TnpBeE1ERXdPVEUzTWpGYUZ3MHlOekF4TURZd09URTNNakZhTUNveEtEQW1CZ05WQkFNTUgxQm9ZWEp0CllWUnZjQ0JwYm5SbGNtNWhiQ0F4TXpBZ1pHVnNhWFpsY25rd2dnR2lNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUIKandBd2dnR0tBb0lCZ1FEcGJ1bGRTSGUwdisrZm5tYXh3cWR2dVczTFI1RlNVUlNQd24vV05vN1Z3QjU3Tm9INgp2YmRTMTBrUWRlUGcydGNZQXBGdTdKNGF1VWV4WS9OSlJFL2dTWXE2a1FWS0FIL3dhNURWNjIzZUlLWUFUYW1lCnQ0bFJhUGZaeGJ3ZTV0QUZqcWRLMEtaeDlGL3F4VStGK3pIb3dFY3BHREIvSDU1NXB3TEpRWjRVZmR6bU1YdlYKdTRtaUtUK01iTWs5NllrZU5nTW1XY1AwZis2VTUwbmROeW9HcmlwMHlQMTF2RndsQnQzbDQwY2ova0hDVjcyRApWRk9BLzlRY3BQNlNkRUhGNlA2VlpNanVPNGlLYlVWWk84UWRtM2pWL1ExWThWeWFLa0ZCYThrdjNSUmtOTU44CjMwelh2QytRbGdqV2RLRmFWdEVHOTBtYmMyVW9pdGhwSGFndmdOUXVra0pVQjUvcVQzbmxsdlVkNlBQYUdIblgKa3pkZDNSa1hOMGNFWExhUXA2SzJtV2U5SGZvZEo5QzYyNU5LRVl4SEx4bDdScTM4dFBxUkFaS014T3plcGw3UwpDWmI5cjFackNVUnJIVmlPaE4xM01Idm9uYjFwUDY2dWk2NDBNeUp6WmdnVUNEODNVUjF5eFNGQ1RDUW5rZjg1CkxPNDk3cUtheGFjMkVWRUNBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIKMWQ2ck1COEdBMVVkSXdRWU1CYUFGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIxZDZyTUE4R0ExVWRFd0VCL3dRRgpNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFHclgzbitKYnhHSm91bVFYazc5NlUyVU5yVFJlTDh1Cm1ETFFYcmlrZWJWV1VuVkFpSklHcS9VbEJlaG9IR3ljcitVMTJJUmd4T1ljbGVWYzcwS29kbDh4ZlF1Q3hkangKNWc1elEzdFQ0WndOSi9OSzArUW44T1hzUFUvU2owRnhrWlpCVEtnbkZrcVhyYnFXejNFYTVWaHBqNXJSZ0JnVwp6NlBHY0YyU3ZpRlY5cng5MWg0TmQzQ2JUVGVhUi95RjYrU2lWTFE2YmpRMmRNcHU2N2tlOEJuTzI5L0luUTA0Ck8wUlJrcEQvU2xZWVpDaXN5Zy9qSXdVdTRFODdzWmRDejh6Zlp6WFBoaEcyUGNJNFhIYXc1TXFIWWduelhmNE8KVG8zQnJjU1ViZk56RTk5TVU1U3A2d1lJaXJKdHJkZU96SXRIdlc5K3dKL2hUSk1MTENYRXp5WEhDQUtteks0dwp2ZXJleVFLUXNUZitnZzg2UVFCQUZRV0ZlWVVZSjgyL2xKR3ZRWTdRM3VFL09VUXRSMjl2WnNLanEram9pZzN2CkpQN0xDU25DRmwrMTc4RzJ3NDlrcDFiUjZraE9XbEtXdDdtdFA0MnAzeGxCSlZjQ1JaUHNwVFBoZDRlMjZrTDQKZ1BXZk83WVB2R2hTMWtydUlldEtlci92cjNyc0hCNzhHZz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/nav-130-delivery.crt.pem"
-        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.0.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/nav-130-delivery.crt.pem"
-        rm -f "$RUNNER_TEMP/nav-130-delivery.crt.pem"
-        test -s protected-output/PharmaTop-Learning-v1.0.apk.cms
-        sha256sum PharmaTop-Learning.apk | cut -d ' ' -f 1 > protected-output/apk-sha256.txt
-        rm -f "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/aligned.apk"
-    - name: Upload encrypted private signed APK candidate
-      if: matrix.profile == 'pixel_2'
-      uses: actions/upload-artifact@v6
-      with:
-        name: PharmaTop-132-Sound-Signed-Private
-        path: protected-output/
-        if-no-files-found: error
-        retention-days: 1
-    - name: Prepare network-disabled synthetic account fixture
-      working-directory: source/PharmaTop-Learning
-      run: |
-        set -euo pipefail
-        python3 tests/maestro/fixture.py .
-        python3 - . <<'PY_FIXTURE'
-        from pathlib import Path
-        import sys
-        base=Path(sys.argv[1])
-        # Extend exact pre-existing network-disabled testing fixture only.
-        p=base/'app/src/main/java/co/pharmatop/learning/PharmaAuth.java'
-        s=p.read_text()
-        def once(a,b):
-         global s
-         assert s.count(a)==1,a
-         s=s.replace(a,b,1)
-        once('    private boolean qaSignedIn=false;', '''    private boolean qaSignedIn=false,qaRegister=false,qaFirstPassword=false,qaCancelPending=false;''')
-        once('        if("login".equals(action))qaSignedIn=true;', '''        if("login".equals(action))qaSignedIn=true;
-                if("google".equals(action)){qaSignedIn=true;qaRegister=true;qaFirstPassword=true;qaCancelPending=false;}
-                if("firstGooglePassword".equals(action)){
-                    if(!qaRegister||!qaFirstPassword||!"FixtureTest12345".equals(m.optString("password"))){send(obj("type","error","action",action,"note","Synthetic invalid password"));return;}
-                    qaFirstPassword=false;
-                }
-                if("profile".equals(action)){
-                    if(!qaRegister||qaFirstPassword||m.optString("name").length()<2||!m.isNull("ageBand")){send(obj("type","error","action",action,"note","Synthetic invalid profile"));return;}
-                    qaRegister=false;
-                }
-                if("cancelSubscriptionRequest".equals(action)){
-                    if(!qaSignedIn||qaRegister||qaCancelPending){send(obj("type","error","action",action,"note","Synthetic invalid cancellation"));return;}
-                    qaCancelPending=true;
-                }''')
-        once('        if("logout".equals(action))qaSignedIn=false;', '''        if("logout".equals(action)){qaSignedIn=false;qaRegister=false;qaFirstPassword=false;qaCancelPending=false;}''')
-        once('"plan","plus","name","QA Student","email","fixture@example.invalid","passwordSetup","set","hearts",', '''"plan",qaRegister?"registration_required":"plus","googlePasswordRequired",qaFirstPassword,"cancellationAvailable",!qaRegister,"cancellationPending",qaCancelPending,"name","QA Student","email","fixture@example.invalid","passwordSetup",qaFirstPassword?"":"set","hearts",''')
-        p.write_text(s)
-        manifest=(base/'app/src/main/AndroidManifest.xml').read_text()
-        assert 'android.permission.INTERNET' not in manifest
-        print('Synthetic account fixture added; network permission absent.')
-        PY_FIXTURE
-        cp "$RUNNER_TEMP/pt-settings/google-account.yaml" tests/maestro/03-google-account.yaml
-        python3 "$RUNNER_TEMP/pt-v150/qa/adapt_google_nav.py" tests/maestro/03-google-account.yaml
-        rm -rf "$RUNNER_TEMP/pt-settings"
-        python3 "$RUNNER_TEMP/pt-v142-virtual/debug_fixture.py" .
-        cp "$RUNNER_TEMP/pt-v150/qa/native_virtual_v150.py" tests/maestro/native_virtual.py
-        cp "$RUNNER_TEMP/pt-v150/qa/native_motion_v150.py" tests/maestro/native_motion_v150.py
-        cp "$RUNNER_TEMP/pt-v150/qa/native_journey_v150.py" tests/maestro/native_journey_v150.py
-        python3 "$RUNNER_TEMP/pt-v154/qa/apply_debug.py" tests/maestro
-        python3 - <<'PY_QA_ONLY'
-        import base64,hashlib
-        from pathlib import Path
-        p=Path('tests/maestro/native_virtual.py')
-        body=p.read_bytes()
-        assert hashlib.sha256(body).hexdigest()=='d612c40bfc37a367c8766f8e6ee0e031c787567b43f9d1cf0cc77acde8d9496e', 'unexpected preflight physical test baseline'
-        old=base64.b64decode('IGNsaWNrKCcjcHRFeHRyYU9wZW4nKTt3YWl0KGxhbWJkYTp2aXNpYmxlKCcjZXh0cmFUcmFpbmluZycpIGFuZCB2aXNpYmxlKCcjcHRFeHRyYVF1ZXN0aW9uJyksJ3BoeXNpY2FsIGxvY2FsIGJhbmsgc3RhcnQnLDUwKQogYXNzZXJ0IGpzKCd3aW5kb3cucHRTdXBwbGVtZW50YWxEYXRhWyJ2aXJ0dWFsLXBoYXJtYWN5Il0ubGVuZ3RoJyk9PTUwMAogY2hlY2tfdGV4dCgnI3B0RXh0cmFDb3VudCcsJzEgLyA1MDAnLDIwKQogY29ycmVjdD1qcygnd2luZG93LnB0U3VwcGxlbWVudGFsRGF0YVsidmlydHVhbC1waGFybWFjeSJdWzBdLmFuc3dlcicpO2Fzc2VydCBpc2luc3RhbmNlKGNvcnJlY3QsaW50KSBhbmQgY29ycmVjdD49MAogYXNzZXJ0IGpzKCdkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgicHRFeHRyYVF1ZXN0aW9uIikudGV4dENvbnRlbnQnKT09anMoJ3dpbmRvdy5wdFN1cHBsZW1lbnRhbERhdGFbInZpcnR1YWwtcGhhcm1hY3kiXVswXS50ZXh0JykK')
-        new=base64.b64decode('IGNsaWNrKCcjcHRFeHRyYU9wZW4nKQogIyBUaGUgc3VwcGxlbWVudGFsIHByZXNlbnRlciBzZXBhcmF0ZXMgdGhlIG9yaWdpbmFsIHN0b3J5IGFuZCBwcm9tcHQsIGFzIHJlcXVlc3RlZC4KICMgV2FpdCBmb3IgYWN0dWFsIHJvdXRlIGFuZCBmdWxseSByZW5kZXJlZCBxdWVzdGlvbiwgbm90IGEgdHJhbnNpdGlvbmFsIHZpc2libGUgcmVjdC4KIHdhaXQobGFtYmRhOmpzKCJzY3JlZW49PT0nZXh0cmFUcmFpbmluZyciKSBhbmQgdmlzaWJsZSgnI3ZwMTQyRXh0cmFNYWluUXVlc3Rpb24nKSBhbmQgdmlzaWJsZSgnI3B0RXh0cmFPcHRpb25zIGJ1dHRvbicpLCdwaHlzaWNhbCBsb2NhbCBiYW5rIHN0YXJ0IGFuZCByZW5kZXJlZCBxdWVzdGlvbicsNTApCiBhc3NlcnQganMoJ3dpbmRvdy5wdFN1cHBsZW1lbnRhbERhdGFbInZpcnR1YWwtcGhhcm1hY3kiXS5sZW5ndGgnKT09NTAwCiBjaGVja190ZXh0KCcjcHRFeHRyYUNvdW50JywnMSAvIDUwMCcsMjApCiBxPWpzKCd3aW5kb3cucHRTdXBwbGVtZW50YWxEYXRhWyJ2aXJ0dWFsLXBoYXJtYWN5Il1bMF0nKQogY29ycmVjdD1xWydhbnN3ZXInXTthc3NlcnQgaXNpbnN0YW5jZShjb3JyZWN0LGludCkgYW5kIGNvcnJlY3Q+PTAKIHN0b3J5LHByb21wdD1xWyd0ZXh0J10uc3BsaXQoJ1xuXG4nLDEpCiBhc3NlcnQgdmlzaWJsZSgnI3B0RXh0cmFQYXRpZW50JykgYW5kIHRleHQoJyNwdEV4dHJhUGF0aWVudCAudnAxNDItZXh0cmEtc3RvcnknKT09c3RvcnkKIGFzc2VydCB0ZXh0KCcjdnAxNDJFeHRyYU1haW5RdWVzdGlvbicpPT1wcm9tcHQKIGFzc2VydCBqcygiQXJyYXkuZnJvbShkb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCcjcHRFeHRyYU9wdGlvbnMgYnV0dG9uJykpLm1hcCh4PT54LnRleHRDb250ZW50KSIpPT1xWydvcHRpb25zJ10KIHRpbWUuc2xlZXAoLjcpO3NuYXAoJ3YxNTQtbGF6eS1iYW5rLWZpcnN0LXJlbmRlcmVkJykK')
-        assert body.count(old)==1
-        body=body.replace(old,new,1)
-        assert hashlib.sha256(body).hexdigest()=='8b344d55913f91ee2281fdf47f8480a47a75889db18e8bc1e00c76a07bbf57d4'
-        compile(body,str(p),'exec')
-        p.write_bytes(body)
-        PY_QA_ONLY
-        cp "$RUNNER_TEMP/pt-v154/qa/widget_registration.py" tests/maestro/widget_registration.py
-        python3 "$RUNNER_TEMP/pt-v154/v152-rx-inline/qa/install_native_instrumentation.py" .
-        cp "$RUNNER_TEMP/pt-v157/transfer/native_transfer_v157.py" tests/maestro/native_transfer_v157.py
-        rm -rf "$RUNNER_TEMP/pt-v159" "$RUNNER_TEMP/pt-v159.zip"
-        bash "$RUNNER_TEMP/pt-v157/context-ci-debug.sh" . "$RUNNER_TEMP/pt-v157"
-        test "$(sha256sum "$GITHUB_WORKSPACE/build-support/android-v157-handoff/qa-startup-barrier.py" | cut -d ' ' -f 1)" = '95456f4d5049789972a8f4cec19e6879dbdf387baef1f360c6139991198042e3'
-        python3 "$GITHUB_WORKSPACE/build-support/android-v157-handoff/qa-startup-barrier.py" tests/maestro/native_journey_v150.py tests/maestro/native_motion_v150.py
-        rm -rf "$RUNNER_TEMP/pt-v157" "$RUNNER_TEMP/pt-v157.zip"
-        rm -rf "$RUNNER_TEMP/pt-v154"
-        rm -rf "$RUNNER_TEMP/pt-v147" "$RUNNER_TEMP/pt-v148" "$RUNNER_TEMP/pt-v149" "$RUNNER_TEMP/pt-v150"
-        # Media and Library share one position. A fixed anchor must not
-        # drift or bounce just to generate four different coordinates.
-        python3 - <<'PY_ROUTE'
-        from pathlib import Path
-        p=Path('tests/maestro/native_motion_v150.py')
-        s=p.read_text()
-        token="assert len(set((round(x['x'],1),round(x['y'],1),round(x['size'],1)) for x in samples))>=4"
-        lines=s.splitlines(True)
-        matches=[i for i,l in enumerate(lines) if token in l]
-        assert len(matches)==1
-        i=matches[0]
-        check=lines[i].strip()
-        lead=lines[i][:len(lines[i])-len(lines[i].lstrip())]
-        block=[
-         "if screen=='#libraryhub' and len(samples)>=4 and abs(samples[0]['x']-samples[-1]['tx'])<.25 and abs(samples[0]['y']-samples[-1]['ty'])<.25 and abs(samples[0]['size']-samples[-1]['size'])<.25:",
-         "    assert samples[-1]['phase']=='landed' and samples[-1]['p']>=900",
-         "    assert max(abs(x[k]-samples[0][k]) for k in ('x','y','size') for x in samples)<.75, 'shared position drift'",
-         "    print('Verified stationary media-library handoff')",
-         "else:",
-         "    "+check]
-        lines[i]=''.join(lead+j+'\n' for j in block)
-        body=''.join(lines)
-        compile(body,str(p),'exec')
-        p.write_text(body)
-        PY_ROUTE
-        # Give WebView time to flush persisted theme before the synthetic abrupt force-stop.
-        python3 - <<'PY_PERSIST'
-        from pathlib import Path
-        p=Path('tests/maestro/native_transfer_v157.py')
-        s=p.read_text()
-        marker="cleanup();adb('logcat','-c');start();cold=time.monotonic()"
-        assert s.count(marker)==1
-        s=s.replace(marker,'time.sleep(2.5);'+marker)
-        p.write_text(s)
-        PY_PERSIST
-        node --check app/src/main/assets/account.js
-        gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
-        test -s app/build/outputs/apk/debug/app-debug.apk
-        test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-        gradle --stop || true
-        free -m
-    - name: Install Maestro CLI
-      run: |
-        set -euo pipefail
-        curl -fsSL --retry 3 https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
-        unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-dist"
-        BIN="$(find "$RUNNER_TEMP/maestro-dist" -name maestro -type f -path '*/bin/maestro' | head -1)"
-        test -n "$BIN"
-        chmod +x "$BIN"
-        dirname "$BIN" >> "$GITHUB_PATH"
-    - name: Enable Linux KVM
-      run: |
-        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-        sudo udevadm control --reload-rules
-        sudo udevadm trigger --name-match=kvm || true
-        if test -e /dev/kvm; then sudo chmod a+rw /dev/kvm; else echo "KVM unavailable; emulator action will select software fallback."; fi
-    - name: Prepare isolated emulator script
-      run: |
-        python3 -m venv "$RUNNER_TEMP/pt-vpqa-python"
-        "$RUNNER_TEMP/pt-vpqa-python/bin/pip" install --disable-pip-version-check websocket-client==1.8.0
-        cat > "$RUNNER_TEMP/pt-new-qa.sh" <<'QA_RUN'
-        set -euo pipefail
-        adb wait-for-device
-        adb shell settings put global window_animation_scale 0
-        adb shell settings put global transition_animation_scale 0
-        adb shell settings put global animator_duration_scale 0
-        mkdir -p "$RUNNER_TEMP/pt-visual"
-        adb shell svc wifi disable || true
-        adb shell svc data disable || true
-        adb shell cmd connectivity airplane-mode enable
-        test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-        # Use intended matrix display before ANY native release QA, not default 1080p.
-        spec="$PT_QA_SPEC"
-        adb shell wm size "${spec%:*}"
-        adb shell wm density "${spec#*:}"
-        adb shell input keyevent 82 || true
-        sleep 3
-        release_failure_evidence() {
-         adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/release-failure.png" || true
-         cp "$RUNNER_TEMP/qa-release.xml" "$RUNNER_TEMP/pt-visual/" || true
-         adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/pt-visual/release-anr-events.txt" || true
-         adb shell dumpsys activity lastanr > "$RUNNER_TEMP/pt-visual/release-last-anr.txt" || true
-         adb logcat -d -s ActivityManager:E AndroidRuntime:E > "$RUNNER_TEMP/pt-visual/release-runtime-errors.txt" || true
-        }
-        overall=0
-        if [ -f PharmaTop-Learning.apk ]; then
-          adb install --no-incremental -r PharmaTop-Learning.apk
-          if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release.xml" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then
-            if grep -q 'DeviceServerDiedException' "$RUNNER_TEMP/qa-release.xml"; then
-              echo "Retrying release flow once after emulator transport loss"
-              adb wait-for-device; sleep 8
-              if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release.xml" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then release_failure_evidence; overall=1; fi
-            else
-              release_failure_evidence
-              overall=1
-            fi
-          fi
-          if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release-welcome.xml" source/PharmaTop-Learning/tests/maestro/09-welcome-auto.yaml; then release_failure_evidence; overall=1; fi
-          if ! python3 source/PharmaTop-Learning/tests/maestro/widget_registration.py --apk PharmaTop-Learning.apk --aapt "$ANDROID_HOME/build-tools/35.0.0/aapt" --report "$RUNNER_TEMP/pt-visual/widget-registration.json"; then release_failure_evidence; overall=1; fi
-          adb uninstall co.pharmatop.learning
+        cd "$RUNNER_TEMP/iso"
+        python3 isolation.py
+        export PATH="$(pg_config --bindir):$PATH"
+        initdb -D "$RUNNER_TEMP/qa-pg" -U postgres -A trust > /dev/null
+        pg_ctl -D "$RUNNER_TEMP/qa-pg" -o "-k $RUNNER_TEMP -c listen_addresses='' -p 58477" -w start >/dev/null
+        trap 'pg_ctl -D "$RUNNER_TEMP/qa-pg" -m immediate stop >/dev/null' EXIT
+        if ! psql -Xq -v ON_ERROR_STOP=1 -h "$RUNNER_TEMP" -p 58477 -U postgres -d postgres -f check.sql >isolated.log 2>&1; then
+          grep -oE 'check.sql:[0-9]+' isolated.log | tail -3
+          exit 1
         fi
-        adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk
-        adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-        adb shell settings put global animator_duration_scale 1
-        if ! "$RUNNER_TEMP/pt-vpqa-python/bin/python" "$RUNNER_TEMP/audio-test.py" source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py; then
-          adb logcat -d -s PTAudioTest:I SoundPool:W AndroidRuntime:E | tail -40
-          overall=1
-        fi
-        adb shell am force-stop co.pharmatop.learning
-        adb shell pm clear co.pharmatop.learning
-        adb shell settings put global animator_duration_scale 0
-        if ! adb shell am instrument -w co.pharmatop.learning.test/co.pharmatop.learning.RxInlineInstrumentation | tee "$RUNNER_TEMP/pt-visual/rx-inline-native.txt"; then overall=1; fi
-        if ! grep -q 'RX_INLINE_NATIVE_PASS' "$RUNNER_TEMP/pt-visual/rx-inline-native.txt"; then overall=1; fi
-        for asset in rx-inline-qa-fit.png rx-inline-qa-zoom.png; do
-          adb exec-out run-as co.pharmatop.learning cat "cache/$asset" > "$RUNNER_TEMP/pt-visual/$asset" || true
-        done
-        adb shell am force-stop co.pharmatop.learning
-        for spec in "$PT_QA_SPEC"; do
-          size="${spec%:*}"; density="${spec#*:}"
-          free -m
-          adb shell wm size "$size"
-          adb shell wm density "$density"
-          adb shell input keyevent 82 || true
-          echo "Test configuration $spec"
-          set +e
-          "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_virtual.py "$RUNNER_TEMP/pt-visual"
-          code=$?
-          if [ "$code" -eq 0 ]; then
-            adb shell settings put global animator_duration_scale 1
-            "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_journey_v150.py "$RUNNER_TEMP/pt-visual"
-            code=$?
-            adb shell settings put global animator_duration_scale 0
-          fi
-          if [ "$code" -eq 0 ]; then
-            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}.xml" --debug-output "$RUNNER_TEMP/qa-${size}-debug" source/PharmaTop-Learning/tests/maestro/03-google-account.yaml
-            code=$?
-          fi
-          if [ "$code" -eq 0 ]; then
-            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-more.xml" --debug-output "$RUNNER_TEMP/qa-${size}-more-debug" source/PharmaTop-Learning/tests/maestro/04-more-sheet.yaml
-            code=$?
-          fi
-          if [ "$code" -eq 0 ]; then
-            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-pharmy.xml" --debug-output "$RUNNER_TEMP/qa-${size}-pharmy-debug" source/PharmaTop-Learning/tests/maestro/05-pharmy.yaml
-            code=$?
-          fi
-          if [ "$code" -eq 0 ]; then
-            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-media.xml" source/PharmaTop-Learning/tests/maestro/06-media-menu.yaml
-            code=$?
-          fi
-          if [ "$code" -eq 0 ]; then
-            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-welcome.xml" source/PharmaTop-Learning/tests/maestro/09-welcome-auto.yaml
-            code=$?
-          fi
-          # Record real animation on the synthetic network-disabled APK, with system animations enabled.
-          if [ "$code" -eq 0 ]; then
-            adb shell settings put global window_animation_scale 1
-            adb shell settings put global transition_animation_scale 1
-            adb shell settings put global animator_duration_scale 1
-            mkdir -p "$RUNNER_TEMP/pt-visual"
-            adb shell am force-stop co.pharmatop.learning
-            adb shell pm clear co.pharmatop.learning
-            adb logcat -c
-            adb shell rm -f /sdcard/pt-motion.mp4
-            adb shell screenrecord --bit-rate 1500000 --time-limit 120 /sdcard/pt-motion.mp4 > "$RUNNER_TEMP/pt-visual/record.log" 2>&1 &
-            recorder=$!
-            sleep 1
-            adb shell am start -n co.pharmatop.learning/.MainActivity
-            "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_motion_v150.py "$RUNNER_TEMP/pt-visual"
-            code=$?
-            adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/end.png" || true
-            adb shell dumpsys gfxinfo co.pharmatop.learning framestats > "$RUNNER_TEMP/pt-visual/gfxinfo-motion.txt" || true
-            wait "$recorder" || true
-            adb pull /sdcard/pt-motion.mp4 "$RUNNER_TEMP/pt-visual/Pharmy-motion-${size}.mp4" || true
-            adb shell rm -f /sdcard/pt-motion.mp4
-          fi
-          if [ "$code" -eq 0 ]; then
-            # Additional actual cold-start dark synthetic account regression.
-            # No real student data, no internet allowed. Normal animation on.
-            adb shell settings put global window_animation_scale 1
-            adb shell settings put global transition_animation_scale 1
-            adb shell settings put global animator_duration_scale 1
-            adb shell am force-stop co.pharmatop.learning
-            adb shell pm clear co.pharmatop.learning
-            plan=free; if [ "$PT_QA_PROFILE" = pixel_3 ]; then plan=plus; fi
-            "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py "$RUNNER_TEMP/pt-visual" "$plan"
-            code=$?
-          fi
-          if [ "$code" -eq 0 ]; then
-            bash source/PharmaTop-Learning/tests/maestro/context-ci-native.sh "$RUNNER_TEMP/pt-vpqa-python/bin/python" "$RUNNER_TEMP/pt-visual"
-            code=$?
-          fi
-          set -e
-          echo "Maestro exit for $size: $code"
-          if [ "$code" -ne 0 ]; then
-            overall=1
-            adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/early-failure.png" || true
-            adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/pt-visual/anr-events.txt" || true
-            adb logcat -d -s ActivityManager:E AndroidRuntime:E > "$RUNNER_TEMP/pt-visual/runtime-errors.txt" || true
-            adb logcat -d -s PTQAMedia > "$RUNNER_TEMP/pt-visual/media-fixture-log.txt" || true
-            adb shell dumpsys activity lastanr > "$RUNNER_TEMP/pt-visual/last-anr.txt" || true
-            adb shell uiautomator dump /sdcard/ptfail.xml >/dev/null 2>&1 || true
-            adb pull /sdcard/ptfail.xml "$RUNNER_TEMP/pt-visual/failed-ui.xml" >/dev/null 2>&1 || true
-            cp "$RUNNER_TEMP/qa-${size}.xml" "$RUNNER_TEMP/pt-visual/" || true
-            cp "$RUNNER_TEMP/qa-${size}-welcome.xml" "$RUNNER_TEMP/pt-visual/" || true
-            cp "$RUNNER_TEMP/qa-${size}-media.xml" "$RUNNER_TEMP/pt-visual/" || true
-            python3 - "$RUNNER_TEMP/qa-${size}.xml" <<'PY_DIAG'
-        from pathlib import Path
-        import sys,xml.etree.ElementTree as ET
-        p=Path(sys.argv[1])
-        if p.exists():
-         root=ET.parse(p).getroot()
-         for t in root.iter('testcase'):
-          print('Test:',t.attrib.get('name',''), 'duration:',t.attrib.get('time',''))
-          for f in list(t.findall('failure'))+list(t.findall('error')):
-           print('Failure:',(f.attrib.get('message','')+'\n'+(f.text or ''))[:4000])
-        else:print('JUnit result was not created')
-        PY_DIAG
-            adb shell uiautomator dump /sdcard/ptqa.xml >/dev/null 2>&1 || true
-            adb pull /sdcard/ptqa.xml "$RUNNER_TEMP/ptqa.xml" >/dev/null 2>&1 || true
-            python3 - "$RUNNER_TEMP/ptqa.xml" <<'PT_UI'
-        import sys,os,xml.etree.ElementTree as ET
-        if os.path.exists(sys.argv[1]):
-         for n in ET.parse(sys.argv[1]).getroot().iter("node"):
-          i=n.get("resource-id","")
-          if any(x in i for x in ("ptFirstPassword","ptFirstGooglePassword","authState","profileName","saveProfile","ptAgeBand","ptCancel")):print("QA node",i,n.get("bounds"),n.get("focused"))
-        PT_UI
-            find "$RUNNER_TEMP/qa-${size}-debug" -maxdepth 2 -type f -printf '%f\n' | head -20 || true
-          fi
-        done
-        adb logcat -d -s AndroidRuntime:E | tail -30 || true
-        free -m
-        exit "$overall"
-        QA_RUN
-        chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
-    - name: Maestro native emulator on known-compatible Android 12
-      uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-      env:
-        MAESTRO_CLI_NO_ANALYTICS: 'true'
-        JAVA_TOOL_OPTIONS: -Xmx768m
-        PT_QA_SPEC: ${{ matrix.spec }}
-        PT_QA_PROFILE: ${{ matrix.profile }}
-      with:
-        api-level: ${{ matrix.api }}
-        target: google_apis
-        arch: x86_64
-        profile: ${{ matrix.profile }}
-        disable-animations: true
-        emulator-boot-timeout: 900
-        disable-linux-hw-accel: auto
-        emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 3072 -cores 2 -feature -Vulkan
-        script: bash "$RUNNER_TEMP/pt-new-qa.sh"
-    - name: Encrypt synthetic native visual recording
+        echo 'PT_PRIVACY PostgreSQL owner separation PASS'
+    - name: Check credential handling in release sources
       if: always()
-      run: |
-        set -euo pipefail
-        umask 077
-        if [ ! -d "$RUNNER_TEMP/pt-visual" ]; then exit 0; fi
-        mkdir -p "$GITHUB_WORKSPACE/protected-visual"
-        cd "$RUNNER_TEMP/pt-visual"
-        zip -qr "$RUNNER_TEMP/pt-visual.zip" .
-        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
-        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVOVENDQXAyZ0F3SUJBZ0lVUGNPZk9FN29HUXRWYVdFQ3Nsa2ZWeUg2UGNFd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0tqRW9NQ1lHQTFVRUF3d2ZVR2hoY20xaFZHOXdJR2x1ZEdWeWJtRnNJREV6TUNCa1pXeHBkbVZ5ZVRBZQpGdzB5TnpBeE1ERXdPVEUzTWpGYUZ3MHlOekF4TURZd09URTNNakZhTUNveEtEQW1CZ05WQkFNTUgxQm9ZWEp0CllWUnZjQ0JwYm5SbGNtNWhiQ0F4TXpBZ1pHVnNhWFpsY25rd2dnR2lNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUIKandBd2dnR0tBb0lCZ1FEcGJ1bGRTSGUwdisrZm5tYXh3cWR2dVczTFI1RlNVUlNQd24vV05vN1Z3QjU3Tm9INgp2YmRTMTBrUWRlUGcydGNZQXBGdTdKNGF1VWV4WS9OSlJFL2dTWXE2a1FWS0FIL3dhNURWNjIzZUlLWUFUYW1lCnQ0bFJhUGZaeGJ3ZTV0QUZqcWRLMEtaeDlGL3F4VStGK3pIb3dFY3BHREIvSDU1NXB3TEpRWjRVZmR6bU1YdlYKdTRtaUtUK01iTWs5NllrZU5nTW1XY1AwZis2VTUwbmROeW9HcmlwMHlQMTF2RndsQnQzbDQwY2ova0hDVjcyRApWRk9BLzlRY3BQNlNkRUhGNlA2VlpNanVPNGlLYlVWWk84UWRtM2pWL1ExWThWeWFLa0ZCYThrdjNSUmtOTU44CjMwelh2QytRbGdqV2RLRmFWdEVHOTBtYmMyVW9pdGhwSGFndmdOUXVra0pVQjUvcVQzbmxsdlVkNlBQYUdIblgKa3pkZDNSa1hOMGNFWExhUXA2SzJtV2U5SGZvZEo5QzYyNU5LRVl4SEx4bDdScTM4dFBxUkFaS014T3plcGw3UwpDWmI5cjFackNVUnJIVmlPaE4xM01Idm9uYjFwUDY2dWk2NDBNeUp6WmdnVUNEODNVUjF5eFNGQ1RDUW5rZjg1CkxPNDk3cUtheGFjMkVWRUNBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIKMWQ2ck1COEdBMVVkSXdRWU1CYUFGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIxZDZyTUE4R0ExVWRFd0VCL3dRRgpNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFHclgzbitKYnhHSm91bVFYazc5NlUyVU5yVFJlTDh1Cm1ETFFYcmlrZWJWV1VuVkFpSklHcS9VbEJlaG9IR3ljcitVMTJJUmd4T1ljbGVWYzcwS29kbDh4ZlF1Q3hkangKNWc1elEzdFQ0WndOSi9OSzArUW44T1hzUFUvU2owRnhrWlpCVEtnbkZrcVhyYnFXejNFYTVWaHBqNXJSZ0JnVwp6NlBHY0YyU3ZpRlY5cng5MWg0TmQzQ2JUVGVhUi95RjYrU2lWTFE2YmpRMmRNcHU2N2tlOEJuTzI5L0luUTA0Ck8wUlJrcEQvU2xZWVpDaXN5Zy9qSXdVdTRFODdzWmRDejh6Zlp6WFBoaEcyUGNJNFhIYXc1TXFIWWduelhmNE8KVG8zQnJjU1ViZk56RTk5TVU1U3A2d1lJaXJKdHJkZU96SXRIdlc5K3dKL2hUSk1MTENYRXp5WEhDQUtteks0dwp2ZXJleVFLUXNUZitnZzg2UVFCQUZRV0ZlWVVZSjgyL2xKR3ZRWTdRM3VFL09VUXRSMjl2WnNLanEram9pZzN2CkpQN0xDU25DRmwrMTc4RzJ3NDlrcDFiUjZraE9XbEtXdDdtdFA0MnAzeGxCSlZjQ1JaUHNwVFBoZDRlMjZrTDQKZ1BXZk83WVB2R2hTMWtydUlldEtlci92cjNyc0hCNzhHZz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/nav-130-delivery.crt.pem"
-        openssl cms -encrypt -aes-256-gcm -binary -in "$RUNNER_TEMP/pt-visual.zip" -outform DER -out "$GITHUB_WORKSPACE/protected-visual/visual.cms" "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/nav-130-delivery.crt.pem"
-        rm -f "$RUNNER_TEMP/nav-130-delivery.crt.pem"
-        rm -rf "$RUNNER_TEMP/pt-visual" "$RUNNER_TEMP/pt-visual.zip" "$RUNNER_TEMP/pt-release-recipient.crt.pem"
-    - name: Upload encrypted visual evidence
-      if: always()
-      uses: actions/upload-artifact@v6
-      with:
-        name: PharmaTop-132-Sound-Visual-${{ matrix.profile }}
-        path: protected-visual/visual.cms
-        if-no-files-found: ignore
-        retention-days: 1
+      run: python3 "$RUNNER_TEMP/iso/check.py" source/PharmaTop-Learning
     - name: Clean private intermediate files
       if: always()
       run: |-
@@ -859,14 +445,4 @@ jobs:
         rm -rf "$RUNNER_TEMP/pt-v141" "$RUNNER_TEMP/pt-v141.zip" "$RUNNER_TEMP/pt-v141.key"
 
         rm -rf "$RUNNER_TEMP/pt-v142-virtual" "$RUNNER_TEMP/pt-v142-virtual.zip" "$RUNNER_TEMP/pt-v142-virtual.key"
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-        - api: 31
-          profile: pixel_2
-          spec: 720x1600:280
-        - api: 31
-          profile: pixel_3
-          spec: 720x1280:260
-
+        rm -rf "$RUNNER_TEMP/iso" "$RUNNER_TEMP/iso.zip" "$RUNNER_TEMP/qa-pg"
