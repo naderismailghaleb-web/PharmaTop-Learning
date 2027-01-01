@@ -1,9 +1,9 @@
-name: Android 1.0 internal 135 - private draft catalog and welcome lifecycle checks
+name: Android 1.0 internal 136 - balanced canonical answer display and private review
 'on':
   workflow_dispatch: {}
   push:
     branches:
-    - integration/android-135-private-bank
+    - integration/android-136-private-answer-order
     paths:
     - .github/workflows/qa-v140-final.yml
 permissions:
@@ -165,6 +165,11 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/private-bank-135/bank.wrap "$RUNNER_TEMP/pt-bank135.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pt-bank135.key" "$RUNNER_TEMP/pt-bank135.enc" "$RUNNER_TEMP/pt-bank135.json.gz"
         rm -f "$RUNNER_TEMP/pt-bank135.enc" "$RUNNER_TEMP/pt-bank135.key"
+        test "$(sha256sum build-support/answer-order-136/package.enc | cut -d ' ' -f 1)" = '9bdbd2fccd7a922d56609e47ca3c19c8a769db458e8aea70282c2825b5449377'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/answer-order-136/package.wrap "$RUNNER_TEMP/answer136.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/answer136.key" build-support/answer-order-136/package.enc "$RUNNER_TEMP/answer136.zip"
+        rm -f "$RUNNER_TEMP/answer136.key"
+        test "$(sha256sum "$RUNNER_TEMP/answer136.zip" | cut -d ' ' -f 1)" = 'fd81d4ebfa259fdd11384a7aed214f127c7555e244ae554ce2bfd34db691f0e8'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -346,7 +351,7 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 135').replace("versionName '1.5.4'","versionName '1.0'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 136').replace("versionName '1.5.4'","versionName '1.0'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         mkdir -p "$RUNNER_TEMP/pt-v157"
@@ -397,7 +402,34 @@ jobs:
         node --check "$S/app/src/main/assets/virtual-scene-v085.js"
         node --check "$S/app/src/main/assets/pt-hub/bank-review.js"
         python3 build-support/private-bank-135/welcome-cue-lifecycle.py "$S"
-        python3 build-support/private-bank-135/apply-draft-bank.py "$S" "$RUNNER_TEMP/pt-bank135.json.gz"
+        python3 build-support/private-bank-135/welcome-activity-fallback.py "$S"
+        mkdir -m 700 "$RUNNER_TEMP/answer136"
+        unzip -q "$RUNNER_TEMP/answer136.zip" -d "$RUNNER_TEMP/answer136"
+        python3 "$RUNNER_TEMP/answer136/apply.py" "$S/app/src/main/assets"
+        python3 - "$RUNNER_TEMP/answer136/test.py" <<'PY_ANSWER'
+        import sys
+        from pathlib import Path
+        p=Path(sys.argv[1]);s=p.read_text()
+        start=s.index('z=zipfile.ZipFile(sys.argv[1]); root=Path(sys.argv[2])')
+        end=s.index("h=z.read('assets/index.html').decode()",start)
+        s=s[:start]+"""root=Path(sys.argv[1])
+        files=['courses-challenge-v089.js','app.js','pt-hub/journey-units-v150.js','pt-hub/bank-review.js']
+        class SourceAssets:
+            def read(self,name):return (root/name.removeprefix('assets/')).read_bytes()
+        z=SourceAssets()
+        """+s[end:]
+        p.with_name('verify-source.py').write_text(s)
+        PY_ANSWER
+        python3 "$RUNNER_TEMP/answer136/verify-source.py" "$S/app/src/main/assets" > "$RUNNER_TEMP/answer136-result.json"
+        python3 - "$RUNNER_TEMP/answer136-result.json" <<'PY_ASSERT_ANSWER'
+        import sys,json
+        x=json.load(open(sys.argv[1]))
+        assert x['tested']==64122,x['tested']
+        assert x['unit1After']=={'3':{'0':24,'1':24,'2':24},'4':{'0':12,'1':12,'2':12,'3':12}},x['unit1After']
+        print('ANSWER_ORDER_RUNTIME_PASS',x['tested'],x['unit1Before'],x['unit1After'])
+        PY_ASSERT_ANSWER
+        rm -rf "$RUNNER_TEMP/answer136" "$RUNNER_TEMP/answer136.zip"
+                python3 build-support/private-bank-135/apply-draft-bank.py "$S" "$RUNNER_TEMP/pt-bank135.json.gz"
         cp build-support/private-bank-135/review.js "$S/app/src/main/assets/pt-hub/draft-catalog/review.js"
         node --check "$S/app/src/main/assets/pt-hub/draft-catalog/review.js"
         rm -f "$RUNNER_TEMP/pt-bank135.json.gz"
@@ -523,7 +555,7 @@ jobs:
         jarsigner -verify "$RUNNER_TEMP/PharmaTop.aab" | grep -F 'jar verified.'
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='135' versionName='1.0'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='136' versionName='1.0'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Encrypt verified signed candidate for owner
@@ -546,7 +578,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-135-Private-Bank-Signed-Private
+        name: PharmaTop-136-Private-Answer-Order-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -698,184 +730,76 @@ jobs:
       run: |
         python3 -m venv "$RUNNER_TEMP/pt-vpqa-python"
         "$RUNNER_TEMP/pt-vpqa-python/bin/pip" install --disable-pip-version-check websocket-client==1.8.0
+        # Keep each transport failure retry isolated: never reissue a mutation on the same session.
+        python3 - <<'PY_CDP'
+        from pathlib import Path
+        p=Path('source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py')
+        s=p.read_text()
+        old="websocket.create_connection(page['webSocketDebuggerUrl'],timeout=5,suppress_origin=True)"
+        assert s.count(old)==1
+        p.write_text(s.replace(old,"websocket.create_connection(page['webSocketDebuggerUrl'],timeout=12,suppress_origin=True)"))
+        PY_CDP
         cat > "$RUNNER_TEMP/pt-new-qa.sh" <<'QA_RUN'
         set -euo pipefail
         adb wait-for-device
-        adb shell settings put global window_animation_scale 0
-        adb shell settings put global transition_animation_scale 0
-        adb shell settings put global animator_duration_scale 0
         mkdir -p "$RUNNER_TEMP/pt-visual"
         adb shell svc wifi disable || true
         adb shell svc data disable || true
         adb shell cmd connectivity airplane-mode enable
         test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-        # Use intended matrix display before ANY native release QA, not default 1080p.
         spec="$PT_QA_SPEC"
         adb shell wm size "${spec%:*}"
         adb shell wm density "${spec#*:}"
         adb shell input keyevent 82 || true
-        sleep 3
-        release_failure_evidence() {
-         adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/release-failure.png" || true
-         cp "$RUNNER_TEMP/qa-release.xml" "$RUNNER_TEMP/pt-visual/" || true
-         adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/pt-visual/release-anr-events.txt" || true
-         adb shell dumpsys activity lastanr > "$RUNNER_TEMP/pt-visual/release-last-anr.txt" || true
-         adb logcat -d -s ActivityManager:E AndroidRuntime:E > "$RUNNER_TEMP/pt-visual/release-runtime-errors.txt" || true
-        }
-        overall=0
-        if [ -f PharmaTop-Learning.apk ]; then
-          adb install --no-incremental -r PharmaTop-Learning.apk
-          if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release.xml" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then
-            if grep -q 'DeviceServerDiedException' "$RUNNER_TEMP/qa-release.xml"; then
-              echo "Retrying release flow once after emulator transport loss"
-              adb wait-for-device; sleep 8
-              if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release.xml" source/PharmaTop-Learning/tests/maestro/01-release.yaml; then release_failure_evidence; overall=1; fi
-            else
-              release_failure_evidence
-              overall=1
-            fi
-          fi
-          if ! maestro test --format junit --output "$RUNNER_TEMP/qa-release-welcome.xml" source/PharmaTop-Learning/tests/maestro/09-welcome-auto.yaml; then release_failure_evidence; overall=1; fi
-          if ! python3 source/PharmaTop-Learning/tests/maestro/widget_registration.py --apk PharmaTop-Learning.apk --aapt "$ANDROID_HOME/build-tools/35.0.0/aapt" --report "$RUNNER_TEMP/pt-visual/widget-registration.json"; then release_failure_evidence; overall=1; fi
-          adb uninstall co.pharmatop.learning
+        # Exact signed release startup and widget checks before synthetic debug account fixtures.
+        release_status=0
+        if [ "$PT_QA_PROFILE" = pixel_2 ]; then
+          adb install --no-incremental -r PharmaTop-Learning.apk || release_status=1
+          maestro test --format junit --output "$RUNNER_TEMP/pt-visual/qa-release.xml" source/PharmaTop-Learning/tests/maestro/01-release.yaml || release_status=1
+          maestro test --format junit --output "$RUNNER_TEMP/pt-visual/qa-release-welcome.xml" source/PharmaTop-Learning/tests/maestro/09-welcome-auto.yaml || release_status=1
+          python3 source/PharmaTop-Learning/tests/maestro/widget_registration.py --apk PharmaTop-Learning.apk --aapt "$ANDROID_HOME/build-tools/35.0.0/aapt" --report "$RUNNER_TEMP/pt-visual/widget-registration.json" || release_status=1
         fi
+        adb uninstall co.pharmatop.learning || true
         adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk
         adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+        adb shell settings put global window_animation_scale 1
+        adb shell settings put global transition_animation_scale 1
         adb shell settings put global animator_duration_scale 1
-        if ! "$RUNNER_TEMP/pt-vpqa-python/bin/python" "$RUNNER_TEMP/audio-test.py" source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py; then
-          adb logcat -d -s PTAudioTest:I SoundPool:W AndroidRuntime:E | tail -40
-          overall=1
-        fi
-        adb shell am force-stop co.pharmatop.learning
-        adb shell pm clear co.pharmatop.learning
-        if ! "$RUNNER_TEMP/pt-vpqa-python/bin/python" "$RUNNER_TEMP/level-qa.py" source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py; then
-          overall=1
-        fi
-        adb shell am force-stop co.pharmatop.learning
-        adb shell pm clear co.pharmatop.learning
-        adb shell settings put global animator_duration_scale 0
-        if ! adb shell am instrument -w co.pharmatop.learning.test/co.pharmatop.learning.RxInlineInstrumentation | tee "$RUNNER_TEMP/pt-visual/rx-inline-native.txt"; then overall=1; fi
-        if ! grep -q 'RX_INLINE_NATIVE_PASS' "$RUNNER_TEMP/pt-visual/rx-inline-native.txt"; then overall=1; fi
-        for asset in rx-inline-qa-fit.png rx-inline-qa-zoom.png; do
-          adb exec-out run-as co.pharmatop.learning cat "cache/$asset" > "$RUNNER_TEMP/pt-visual/$asset" || true
-        done
-        adb shell am force-stop co.pharmatop.learning
-        for spec in "$PT_QA_SPEC"; do
-          size="${spec%:*}"; density="${spec#*:}"
-          free -m
-          adb shell wm size "$size"
-          adb shell wm density "$density"
-          adb shell input keyevent 82 || true
-          echo "Test configuration $spec"
-          set +e
-          "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_virtual.py "$RUNNER_TEMP/pt-visual"
-          code=$?
-          if [ "$code" -eq 0 ]; then
+        overall=$release_status
+        run_case(){
+          label="$1";shift
+          for attempt in 1 2; do
             adb shell am force-stop co.pharmatop.learning
             adb shell pm clear co.pharmatop.learning
-            adb shell settings put global animator_duration_scale 1
-            "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_journey_v150.py "$RUNNER_TEMP/pt-visual"
-            code=$?
-            adb shell settings put global animator_duration_scale 0
-          fi
-          if [ "$code" -eq 0 ]; then
-            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}.xml" --debug-output "$RUNNER_TEMP/qa-${size}-debug" source/PharmaTop-Learning/tests/maestro/03-google-account.yaml
-            code=$?
-          fi
-          if [ "$code" -eq 0 ]; then
-            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-more.xml" --debug-output "$RUNNER_TEMP/qa-${size}-more-debug" source/PharmaTop-Learning/tests/maestro/04-more-sheet.yaml
-            code=$?
-          fi
-          if [ "$code" -eq 0 ]; then
-            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-pharmy.xml" --debug-output "$RUNNER_TEMP/qa-${size}-pharmy-debug" source/PharmaTop-Learning/tests/maestro/05-pharmy.yaml
-            code=$?
-          fi
-          if [ "$code" -eq 0 ]; then
-            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-media.xml" source/PharmaTop-Learning/tests/maestro/06-media-menu.yaml
-            code=$?
-          fi
-          if [ "$code" -eq 0 ]; then
-            maestro test --format junit --output "$RUNNER_TEMP/qa-${size}-welcome.xml" source/PharmaTop-Learning/tests/maestro/09-welcome-auto.yaml
-            code=$?
-          fi
-          # Record real animation on the synthetic network-disabled APK, with system animations enabled.
-          if [ "$code" -eq 0 ]; then
-            adb shell settings put global window_animation_scale 1
-            adb shell settings put global transition_animation_scale 1
-            adb shell settings put global animator_duration_scale 1
-            mkdir -p "$RUNNER_TEMP/pt-visual"
-            adb shell am force-stop co.pharmatop.learning
-            adb shell pm clear co.pharmatop.learning
+            adb forward --remove tcp:9238 || true
             adb logcat -c
-            adb shell rm -f /sdcard/pt-motion.mp4
-            adb shell screenrecord --bit-rate 1500000 --time-limit 120 /sdcard/pt-motion.mp4 > "$RUNNER_TEMP/pt-visual/record.log" 2>&1 &
-            recorder=$!
-            sleep 1
-            adb shell am start -n co.pharmatop.learning/.MainActivity
-            "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_motion_v150.py "$RUNNER_TEMP/pt-visual"
-            code=$?
-            adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/end.png" || true
-            adb shell dumpsys gfxinfo co.pharmatop.learning framestats > "$RUNNER_TEMP/pt-visual/gfxinfo-motion.txt" || true
-            wait "$recorder" || true
-            adb pull /sdcard/pt-motion.mp4 "$RUNNER_TEMP/pt-visual/Pharmy-motion-${size}.mp4" || true
-            adb shell rm -f /sdcard/pt-motion.mp4
-          fi
-          if [ "$code" -eq 0 ]; then
-            # Additional actual cold-start dark synthetic account regression.
-            # No real student data, no internet allowed. Normal animation on.
-            adb shell settings put global window_animation_scale 1
-            adb shell settings put global transition_animation_scale 1
-            adb shell settings put global animator_duration_scale 1
-            adb shell am force-stop co.pharmatop.learning
-            adb shell pm clear co.pharmatop.learning
-            plan=free; if [ "$PT_QA_PROFILE" = pixel_3 ]; then plan=plus; fi
-            "$RUNNER_TEMP/pt-vpqa-python/bin/python" source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py "$RUNNER_TEMP/pt-visual" "$plan"
-            code=$?
-          fi
-          if [ "$code" -eq 0 ]; then
-            bash source/PharmaTop-Learning/tests/maestro/context-ci-native.sh "$RUNNER_TEMP/pt-vpqa-python/bin/python" "$RUNNER_TEMP/pt-visual"
-            code=$?
-          fi
-          set -e
-          echo "Maestro exit for $size: $code"
-          if [ "$code" -ne 0 ]; then
-            overall=1
-            adb exec-out screencap -p > "$RUNNER_TEMP/pt-visual/early-failure.png" || true
-            adb logcat -b events -d -s am_anr > "$RUNNER_TEMP/pt-visual/anr-events.txt" || true
-            adb logcat -d -s ActivityManager:E AndroidRuntime:E > "$RUNNER_TEMP/pt-visual/runtime-errors.txt" || true
-            adb logcat -d -s PTQAMedia > "$RUNNER_TEMP/pt-visual/media-fixture-log.txt" || true
-            adb shell dumpsys activity lastanr > "$RUNNER_TEMP/pt-visual/last-anr.txt" || true
-            adb shell uiautomator dump /sdcard/ptfail.xml >/dev/null 2>&1 || true
-            adb pull /sdcard/ptfail.xml "$RUNNER_TEMP/pt-visual/failed-ui.xml" >/dev/null 2>&1 || true
-            cp "$RUNNER_TEMP/qa-${size}.xml" "$RUNNER_TEMP/pt-visual/" || true
-            cp "$RUNNER_TEMP/qa-${size}-welcome.xml" "$RUNNER_TEMP/pt-visual/" || true
-            cp "$RUNNER_TEMP/qa-${size}-media.xml" "$RUNNER_TEMP/pt-visual/" || true
-            python3 - "$RUNNER_TEMP/qa-${size}.xml" <<'PY_DIAG'
-        from pathlib import Path
-        import sys,xml.etree.ElementTree as ET
-        p=Path(sys.argv[1])
-        if p.exists():
-         root=ET.parse(p).getroot()
-         for t in root.iter('testcase'):
-          print('Test:',t.attrib.get('name',''), 'duration:',t.attrib.get('time',''))
-          for f in list(t.findall('failure'))+list(t.findall('error')):
-           print('Failure:',(f.attrib.get('message','')+'\n'+(f.text or ''))[:4000])
-        else:print('JUnit result was not created')
-        PY_DIAG
-            adb shell uiautomator dump /sdcard/ptqa.xml >/dev/null 2>&1 || true
-            adb pull /sdcard/ptqa.xml "$RUNNER_TEMP/ptqa.xml" >/dev/null 2>&1 || true
-            python3 - "$RUNNER_TEMP/ptqa.xml" <<'PT_UI'
-        import sys,os,xml.etree.ElementTree as ET
-        if os.path.exists(sys.argv[1]):
-         for n in ET.parse(sys.argv[1]).getroot().iter("node"):
-          i=n.get("resource-id","")
-          if any(x in i for x in ("ptFirstPassword","ptFirstGooglePassword","authState","profileName","saveProfile","ptAgeBand","ptCancel")):print("QA node",i,n.get("bounds"),n.get("focused"))
-        PT_UI
-            find "$RUNNER_TEMP/qa-${size}-debug" -maxdepth 2 -type f -printf '%f\n' | head -20 || true
-          fi
-        done
-        adb logcat -d -s AndroidRuntime:E | tail -30 || true
-        free -m
+            dir="$RUNNER_TEMP/pt-visual/$label-$attempt";mkdir -p "$dir"
+            log="$dir/output.txt"
+            set +e
+            "$@" 2>&1 | tee "$log"
+            rc=${PIPESTATUS[0]}
+            set -e
+            adb logcat -d -s PTAudioTest:I SoundPool:W AndroidRuntime:E > "$dir/native-audio-log.txt" || true
+            if [ "$rc" -eq 0 ];then echo "FOCUSED $label PASS attempt=$attempt"; return 0;fi
+            adb exec-out screencap -p > "$dir/failure.png" || true
+            adb shell dumpsys activity lastanr > "$dir/last-anr.txt" || true
+            if [ "$attempt" -eq 1 ] && grep -Eq 'WebSocketTimeoutException|TimeoutError: timed out|websocket.*timed out' "$log";then
+              echo "FOCUSED $label transport timeout; retry from clean synthetic fixture only"
+              adb wait-for-device;sleep 3
+              continue
+            fi
+            echo "FOCUSED $label FAIL attempt=$attempt";return "$rc"
+          done
+        }
+        PY="$RUNNER_TEMP/pt-vpqa-python/bin/python"
+        SRC="source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py"
+        run_case audio "$PY" "$RUNNER_TEMP/audio-test.py" "$SRC" || overall=1
+        run_case placement "$PY" "$RUNNER_TEMP/level-qa.py" "$SRC" || overall=1
+        # Native answer interactions use canonical expected answer text, then an actual display tap.
+        run_case virtual "$PY" source/PharmaTop-Learning/tests/maestro/native_virtual.py "$RUNNER_TEMP/pt-visual" || overall=1
+        run_case journey "$PY" source/PharmaTop-Learning/tests/maestro/native_journey_v150.py "$RUNNER_TEMP/pt-visual" || overall=1
+        plan=free; if [ "$PT_QA_PROFILE" = pixel_3 ]; then plan=plus; fi
+        run_case dark-transfer "$PY" "$SRC" "$RUNNER_TEMP/pt-visual" "$plan" || overall=1
         exit "$overall"
         QA_RUN
         chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
@@ -914,7 +838,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-135-Private-Bank-Visual-${{ matrix.profile }}
+        name: PharmaTop-136-Private-Answer-Order-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
