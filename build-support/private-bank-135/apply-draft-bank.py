@@ -44,7 +44,13 @@ for ix,(t,rs) in enumerate(groups.items()):
  prefix='t%02d'%ix;pages=(len(rs)+199)//200
  summary['tracks'][t]={'count':len(rs),'prefix':prefix,'pages':pages,'excluded':skipped[t]}
  for pg in range(pages):
-  path=dest/('%s-%03d.js'%(prefix,pg)); path.write_text('window.__ptDraftCatalogPage='+json.dumps(rs[pg*200:(pg+1)*200],ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf8')
+  path=dest/('%s-%03d.js'%(prefix,pg)); batch=rs[pg*200:(pg+1)*200]
+  lines=[]
+  for r in batch:
+   line=json.dumps(r,ensure_ascii=False,separators=(',',':'))
+   assert json.loads(line)==r
+   lines.append(line)
+  path.write_text('window.__ptDraftCatalogPage=[\n'+',\n'.join(lines)+'\n];\n',encoding='utf8')
 assert summary['review_total']+summary['excluded_installed_overlap']==len(rows)
 (dest/'index.js').write_text('window.__ptDraftCatalogIndex='+json.dumps(summary,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf8')
 (dest/'manifest.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding='utf8')

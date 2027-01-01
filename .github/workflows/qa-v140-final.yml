@@ -452,6 +452,34 @@ jobs:
         set -e
         test "$rc" -eq 0 || test "$rc" -eq 1
         test -f redacted.json
+        python3 - <<'PY_SCAN'
+        import json, pathlib, hashlib
+        findings=json.load(open('redacted.json'))
+        kept=[]
+        root=pathlib.Path(__import__('os').environ['GITHUB_WORKSPACE'])/'source/PharmaTop-Learning'
+        catalog=(root/'app/src/main/assets/pt-hub/draft-catalog').resolve()
+        for finding in findings:
+            path=pathlib.Path(finding.get('File',''))
+            if not path.is_absolute():path=root/path
+            path=path.resolve()
+            # Narrow approved educational false-positive: one exact MeSH row and one rule only.
+            if path.parent==catalog and finding.get('RuleID')=='generic-api-key' and 'Secretory Proteins' in finding.get('Match',''):
+                try:
+                    line=path.read_text().splitlines()[finding['StartLine']-1].rstrip(',')
+                    row=json.loads(line)
+                    digest=hashlib.sha256(json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+                    if row.get('canonical_id')=='pt-mesh2027-advanced-expansion-D050761' and digest=='a203b0f0644d605e15c7c2e9b9b1ce609adb471e8bd1d484e1649c75164925c6':
+                        assert row['options'][2]=='Seminal Vesicle Secretory Proteins' and row['options'][3]=='Interleukin-10 Receptor alpha Subunit'
+                        print('Verified MeSH-only false positive: D050761 generic-api-key')
+                        continue
+                except (ValueError,IndexError,KeyError,OSError):pass
+            kept.append(finding)
+        pathlib.Path('redacted.json').write_text(json.dumps(kept))
+        for finding in kept:
+            path=pathlib.Path(finding.get('File',''))
+            if 'draft-catalog' in str(path):
+                print('DRAFT_CATALOG_SCAN_FINDING',finding.get('RuleID'),path.name,finding.get('StartLine'),finding.get('StartColumn'),finding.get('EndColumn'))
+        PY_SCAN
         python3 "$GITHUB_WORKSPACE/source/PharmaTop-Learning/tests/security/classify_gitleaks.py" "$GITHUB_WORKSPACE/source/PharmaTop-Learning" redacted.json
         rm -f redacted.json scanner.log
       if: matrix.profile == 'pixel_2'
