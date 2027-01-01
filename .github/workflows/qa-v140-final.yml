@@ -396,6 +396,7 @@ jobs:
         node --check "$S/app/src/main/assets/pt-hub/virtual-care-v142.js"
         node --check "$S/app/src/main/assets/virtual-scene-v085.js"
         node --check "$S/app/src/main/assets/pt-hub/bank-review.js"
+        python3 build-support/private-bank-135/welcome-cue-lifecycle.py "$S"
         python3 build-support/private-bank-135/apply-draft-bank.py "$S" "$RUNNER_TEMP/pt-bank135.json.gz"
         cp build-support/private-bank-135/review.js "$S/app/src/main/assets/pt-hub/draft-catalog/review.js"
         node --check "$S/app/src/main/assets/pt-hub/draft-catalog/review.js"
@@ -463,7 +464,7 @@ jobs:
             if not path.is_absolute():path=root/path
             path=path.resolve()
             # Narrow approved educational false-positive: one exact MeSH row and one rule only.
-            if path.parent==catalog and path.name=='t00-056.js' and finding.get('RuleID')=='generic-api-key' and (finding.get('StartLine'),finding.get('StartColumn'),finding.get('EndColumn'))==(137,772,807):
+            if path.name=='t00-056.js' and path.parent.name=='draft-catalog' and (path.parent==catalog or (path.is_relative_to((root/'app/build').resolve()) and path.is_file() and hashlib.sha256(path.read_bytes()).digest()==hashlib.sha256((catalog/path.name).read_bytes()).digest())) and finding.get('RuleID')=='generic-api-key' and (finding.get('StartLine'),finding.get('StartColumn'),finding.get('EndColumn'))==(137,772,807):
                 try:
                     line=path.read_text().splitlines()[finding['StartLine']-1].rstrip(',')
                     row=json.loads(line)
@@ -478,7 +479,7 @@ jobs:
         for finding in kept:
             path=pathlib.Path(finding.get('File',''))
             if 'draft-catalog' in str(path):
-                print('DRAFT_CATALOG_SCAN_FINDING',finding.get('RuleID'),path.name,finding.get('StartLine'),finding.get('StartColumn'),finding.get('EndColumn'))
+                print('DRAFT_CATALOG_SCAN_FINDING',finding.get('RuleID'),str(path),finding.get('StartLine'),finding.get('StartColumn'),finding.get('EndColumn'))
         PY_SCAN
         python3 "$GITHUB_WORKSPACE/source/PharmaTop-Learning/tests/security/classify_gitleaks.py" "$GITHUB_WORKSPACE/source/PharmaTop-Learning" redacted.json
         rm -f redacted.json scanner.log
