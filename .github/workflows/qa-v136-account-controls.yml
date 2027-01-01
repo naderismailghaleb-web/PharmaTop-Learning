@@ -1,4 +1,4 @@
-name: Android staged account controls OFF compile and synthetic native ON
+name: Android staged account controls physical second-login field clearing
 'on':
   workflow_dispatch: {}
   push:
@@ -170,11 +170,11 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/answer136.key" build-support/answer-order-136/package.enc "$RUNNER_TEMP/answer136.zip"
         rm -f "$RUNNER_TEMP/answer136.key"
         test "$(sha256sum "$RUNNER_TEMP/answer136.zip" | cut -d ' ' -f 1)" = 'fd81d4ebfa259fdd11384a7aed214f127c7555e244ae554ce2bfd34db691f0e8'
-        test "$(sha256sum build-support/account-controls-native/combined.enc | cut -d ' ' -f 1)" = '126a0ecdeeacf605b92be7fec46d7c5b95ad62400643ac16d6c18d7377b5dac1'
+        test "$(sha256sum build-support/account-controls-native/combined.enc | cut -d ' ' -f 1)" = '86f91396cc78ec351d908ea4e48653a182867c75731af81cc48a7e718bdbd18f'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/account-controls-native/combined.wrap "$RUNNER_TEMP/account-controls.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/account-controls.key" build-support/account-controls-native/combined.enc "$RUNNER_TEMP/account-controls.zip"
         rm -f "$RUNNER_TEMP/account-controls.key"
-        test "$(sha256sum "$RUNNER_TEMP/account-controls.zip" | cut -d ' ' -f 1)" = 'ac8ca469adde54e8de6c98cfd7c2a7e9eb0af35ac2c6845c1018e5630be00324'
+        test "$(sha256sum "$RUNNER_TEMP/account-controls.zip" | cut -d ' ' -f 1)" = 'c5f4f50233a943bdd016606d4ba4d4d7a29089f86eb939ba253f2c30ef623813'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
