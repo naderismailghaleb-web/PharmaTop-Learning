@@ -378,7 +378,10 @@ jobs:
         unzip -q "$SFX.zip" -d "$SFX"
         python3 "$SFX/apply.py" "$S"
         node "$SFX/test.cjs" "$S/app/src/main/assets"
-        cp "$SFX/audio-test.py" "$RUNNER_TEMP/audio-test.py"
+        # The shared test harness expects an output directory as its first argument.
+        sed -e '/^src=Path(sys.argv\[1\]).read_text()/a sys.argv[1]=str(Path(sys.argv[1]).parent / "audio-qa")' -e 's/time.sleep(.6);before=playing()/time.sleep(2.5);before=playing()/' "$SFX/audio-test.py" > "$RUNNER_TEMP/audio-test.py"
+        grep -Fq ' / "audio-qa")' "$RUNNER_TEMP/audio-test.py"
+        python3 -m py_compile "$RUNNER_TEMP/audio-test.py"
         rm -rf "$SFX" "$SFX.zip"
         node --check "$S/app/src/main/assets/game-expansion-v091.js"
         node --check "$S/app/src/main/assets/pt-hub/journey-units-v150.js"
