@@ -193,12 +193,12 @@ jobs:
         echo READER_CANDIDATE_HASH_VERIFIED
         base64 -d build-support/season-appearance-qa/season.enc.b64 > "$RUNNER_TEMP/season.enc"
         base64 -d build-support/season-appearance-qa/season-key-wrapped.bin.b64 > "$RUNNER_TEMP/season-wrapped.bin"
-        test "$(sha256sum "$RUNNER_TEMP/season.enc" | cut -d ' ' -f 1)" = '71fa85dfaa18f9a88c74193f0a1aea7f15f25cab43cc584fcff577ad1b08940c'
-        test "$(sha256sum "$RUNNER_TEMP/season-wrapped.bin" | cut -d ' ' -f 1)" = 'b8d6fc3876299c71b2708645f93d2f84d7c382f1771e426e87682e1e5a77239f'
+        test "$(sha256sum "$RUNNER_TEMP/season.enc" | cut -d ' ' -f 1)" = '547b3b8d2535ee88ca028506e2b84312d5fd8bd276f0851286c6f8b0160a866f'
+        test "$(sha256sum "$RUNNER_TEMP/season-wrapped.bin" | cut -d ' ' -f 1)" = '1b29f9ec4c4a89b0290b32f055b1359808b1cecdc57c876e196327e3112df1ae'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/season-wrapped.bin" "$RUNNER_TEMP/season.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/season.key" "$RUNNER_TEMP/season.enc" "$RUNNER_TEMP/season.zip"
         rm -f "$RUNNER_TEMP/season.key" "$RUNNER_TEMP/season.enc" "$RUNNER_TEMP/season-wrapped.bin"
-        test "$(sha256sum "$RUNNER_TEMP/season.zip" | cut -d ' ' -f 1)" = '8fd73f04d409e92274a88f3d96b848c1ebba66816caf9e1a94f4e8ea898f2318'
+        test "$(sha256sum "$RUNNER_TEMP/season.zip" | cut -d ' ' -f 1)" = '590c7060c1b8bf3d0b23cb4b03908d809965e97dc1e405ea8ea7b487508cc433'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
