@@ -1,8 +1,8 @@
-name: Protected reader exact source compile QA
+name: Seasonal appearance exact student QA
 'on':
   push:
     branches:
-    - qa/protected-reader-exact-140-20270102
+    - qa/seasonal-appearance-141-20270102
     paths:
     - .github/workflows/qa-protected-reader-exact-140.yml
 permissions:
@@ -194,6 +194,14 @@ jobs:
         rm -f "$RUNNER_TEMP/reader.key"
         test "$(sha256sum "$RUNNER_TEMP/reader.zip" | cut -d ' ' -f 1)" = 'df6078c8a4850e223539eb86a52e49615a17410ada848506ab6c335a68094c7b'
         echo READER_CANDIDATE_HASH_VERIFIED >&3
+        base64 -d build-support/season-appearance-qa/season.enc.b64 > "$RUNNER_TEMP/season.enc"
+        base64 -d build-support/season-appearance-qa/season-key-wrapped.bin.b64 > "$RUNNER_TEMP/season-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/season.enc" | cut -d ' ' -f 1)" = '71fa85dfaa18f9a88c74193f0a1aea7f15f25cab43cc584fcff577ad1b08940c'
+        test "$(sha256sum "$RUNNER_TEMP/season-wrapped.bin" | cut -d ' ' -f 1)" = 'b8d6fc3876299c71b2708645f93d2f84d7c382f1771e426e87682e1e5a77239f'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/season-wrapped.bin" "$RUNNER_TEMP/season.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/season.key" "$RUNNER_TEMP/season.enc" "$RUNNER_TEMP/season.zip"
+        rm -f "$RUNNER_TEMP/season.key" "$RUNNER_TEMP/season.enc" "$RUNNER_TEMP/season-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/season.zip" | cut -d ' ' -f 1)" = '8fd73f04d409e92274a88f3d96b848c1ebba66816caf9e1a94f4e8ea898f2318'
     - name: Extract Android project
       run: |
         exec >/dev/null 2>&1
@@ -529,6 +537,23 @@ jobs:
         print('Exact source delta checked, all other files byte-identical')
         PY
         rm -rf "$RUNNER_TEMP/protected-reader-qa" "$RUNNER_TEMP/reader.zip"
+    - name: Apply seasonal cosmetic client patch
+      run: |
+        set -euo pipefail
+        umask 077
+        exec >>"$RUNNER_TEMP/reader-patch.log" 2>&1
+        mkdir -m 700 "$RUNNER_TEMP/season-qa"
+        unzip -q "$RUNNER_TEMP/season.zip" -d "$RUNNER_TEMP/season-qa"
+        python3 "$RUNNER_TEMP/season-qa/apply_season.py" source/PharmaTop-Learning
+        node --check source/PharmaTop-Learning/app/src/main/assets/pt-hub/season-core.js
+        node --check source/PharmaTop-Learning/app/src/main/assets/pt-hub/season-client.js
+        node - <<'SEASON_CORE'
+        const assert=require('node:assert/strict'),core=require('./source/PharmaTop-Learning/app/src/main/assets/pt-hub/season-core.js');
+        const n=Date.now(),e={id:'00000000-0000-0000-0000-000000000001',revision:1,preset:'ramadan',palette:'gold',title:'Synthetic',message:'',start_ms:n-1000,end_ms:n+1000};
+        const raw={schema_version:1,server_ms:n,events:[e]};
+        assert.equal(core.active(core.accept(raw,n),n).preset,'ramadan');assert.equal(core.active(core.accept(raw,n),n+1000),null);assert.equal(core.normalize({...raw,events:[{...e,preset:'invalid'}]}),null);
+        SEASON_CORE
+        rm -rf "$RUNNER_TEMP/season-qa" "$RUNNER_TEMP/season.zip"
     - name: Setup Android SDK
       uses: android-actions/setup-android@v4
       with:
@@ -565,7 +590,12 @@ jobs:
          assert s.count(a)==1,a
          s=s.replace(a,b,1)
         once('    private boolean qaSignedIn=false;', '''    private boolean qaSignedIn=false,qaRegister=false,qaFirstPassword=false,qaCancelPending=false;''')
-        once('        if("login".equals(action))qaSignedIn=true;', '''        if("login".equals(action))qaSignedIn=true;
+        once('        if("login".equals(action))qaSignedIn=true;', '''        if("appearanceSchedule".equals(action)){
+                    long t=System.currentTimeMillis();
+                    send(obj("type","appearanceSchedule","requestId",m.optString("requestId"),"data",obj("schema_version",1,"server_ms",t,"events",new JSONArray().put(obj("id","00000000-0000-0000-0000-000000000001","revision",1,"preset","ramadan","palette","gold","title","Synthetic seasonal QA","message","Synthetic only","start_ms",t-3600000L,"end_ms",t+3600000L)))));
+                    return;
+                }
+                if("login".equals(action))qaSignedIn=true;
                 if("google".equals(action)){qaSignedIn=true;qaRegister=true;qaFirstPassword=true;qaCancelPending=false;}
                 if("firstGooglePassword".equals(action)){
                     if(!qaRegister||!qaFirstPassword||!"FixtureTest12345".equals(m.optString("password"))){send(obj("type","error","action",action,"note","Synthetic invalid password"));return;}
@@ -752,10 +782,29 @@ jobs:
         adb shell settings put global transition_animation_scale 0
         adb shell settings put global animator_duration_scale 0
         run_case account-controls "$PY" "$RUNNER_TEMP/account-controls/native-account-controls.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
-        run_case reviewed-bank "$PY" "$GITHUB_WORKSPACE/build-support/student-overlay-v4-final/native-reviewed-bank.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
+        run_case reviewed-bank "$PY" "$RUNNER_TEMP/native-reviewed-season.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
         exit "$overall"
         QA_RUN
         chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
+    - name: Prepare seasonal native assertions for existing offline regression
+      run: |
+        set -euo pipefail
+        python3 - <<'PY_SEASON_TEST'
+        import os
+        from pathlib import Path
+        p=Path('build-support/student-overlay-v4-final/native-reviewed-bank.py')
+        s=p.read_text()
+        a=' login()\n'
+        b=' login()\n wait(lambda:js("window.ptSeasonCore && document.querySelector(\\"#path .pt-season-banner strong\\").textContent===\\"Synthetic seasonal QA\\"") , "cosmetic schedule fixture received", 20)\n if not visible("#path"):click("#ptNavHome")\n wait(lambda:js("document.documentElement.dataset.ptSeason===\\"ramadan\\""),"season visible on home",20)\n snap("seasonal-home")\n'
+        assert s.count(a)==1
+        s=s.replace(a,b,1)
+        a=" wait(lambda:visible('#options .option'),'graded answers',30)"
+        b=a+'\n wait(lambda:js("!document.documentElement.hasAttribute(\\"data-pt-season-shell\\")&&!document.querySelector(\\"#lesson .pt-season-banner\\")"),"season does not alter exercise",10)'
+        assert s.count(a)==1
+        s=s.replace(a,b,1)
+        compile(s,'native-reviewed-season.py','exec')
+        Path(os.environ['RUNNER_TEMP'],'native-reviewed-season.py').write_text(s)
+        PY_SEASON_TEST
     - name: Maestro native emulator on known-compatible Android 12
       uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       env:
@@ -791,7 +840,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: Protected-Reader-exact-140-native-regression-encrypted
+        name: Seasonal-Appearance-141-native-regression-encrypted
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
@@ -811,7 +860,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: Protected-Reader-Exact-140-Encrypted-Diagnostics
+        name: Seasonal-Appearance-141-Encrypted-Diagnostics
         path: protected-reader-output/diagnostics.cms
         if-no-files-found: error
         retention-days: 1
