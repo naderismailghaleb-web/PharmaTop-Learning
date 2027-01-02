@@ -185,8 +185,8 @@ jobs:
         rm -f "$RUNNER_TEMP/student-overlay-v4.key" "$RUNNER_TEMP/student-overlay-v4.enc"
         test "$(sha256sum "$RUNNER_TEMP/student-overlay-v4.zip" | cut -d ' ' -f 1)" = '5ad636c8df758fbb5692b791e2c0e95eed700734d629271ebec35c637f9ab3c9'
         echo EXACT_ENCRYPTED_BASELINE_VERIFIED >&3
-        test "$(sha256sum build-support/protected-reader-qa/reader.enc | cut -d ' ' -f 1)" = '05be4db10415ff957ebef8f0f8ed0e9ecd7edebe3d06d14d2af69e823ba1ecee'
-        test "$(sha256sum build-support/protected-reader-qa/reader-key-wrapped.bin | cut -d ' ' -f 1)" = '305b48a816b1c04c25de2d256a511eefabd2068eb14223903650790091fd70f9'
+        test "$(sha256sum build-support/protected-reader-qa/reader.enc | cut -d ' ' -f 1)" = 'c17d3f983e41e3ae1feb455172a6bd3808fc6bc4b0a739b3c2c82c4c015a5663'
+        test "$(sha256sum build-support/protected-reader-qa/reader-key-wrapped.bin | cut -d ' ' -f 1)" = 'ec91ee2337d8bbfbb7aa3bb4492ced9a4f62e2e41f13dd45382d8de785b42e0e'
         echo READER_ENCRYPTED_BLOB_HASHES_VERIFIED >&3
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" build-support/protected-reader-qa/reader-key-wrapped.bin "$RUNNER_TEMP/reader.key"
         echo READER_KEY_UNWRAP_OK >&3
