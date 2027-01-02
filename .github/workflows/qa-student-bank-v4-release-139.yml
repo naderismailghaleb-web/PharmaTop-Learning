@@ -530,6 +530,25 @@ jobs:
             path=pathlib.Path(finding.get('File',''))
             if not path.is_absolute():path=root/path
             path=path.resolve()
+            # Exact isolated educational false positive: one generic-api-key match on the
+            # verified MeSH D050761 option text. Preserve all scan coverage.
+            reviewed=(root/'app/src/main/assets/pt-hub/reviewed-bank-chunks/c054.js').resolve()
+            if (finding.get('RuleID')=='generic-api-key'
+                and finding.get('Match')=='Secretory Proteins","REDACTED '
+                and finding.get('StartLine')==1 and finding.get('EndLine')==1
+                and finding.get('StartColumn')==615 and finding.get('EndColumn')==650
+                and path.name=='c054.js' and path.parent.name=='reviewed-bank-chunks'
+                and (path==reviewed or path.is_relative_to((root/'app/build').resolve()))
+                and path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest()=='76975ed914af6435f16f0ee471cde2d618fa363f63793e0ebc96fc2d7c891546'):
+                chunk=path.read_text()
+                dataset=json.loads(chunk[chunk.index('{'):chunk.rfind('}')+1])
+                rows=[q for ls in dataset.values() for l in ls for q in l['q'] if q.get('canonical_id')=='pt-mesh2027-advanced-expansion-D050761']
+                assert len(rows)==1
+                row=rows[0]
+                assert hashlib.sha256(json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()=='ca24d929d73ef674e274983ad70b76620cea37d9089e190a2c4dcbe8708e57a0'
+                assert row['options'][2:] == ['Seminal Vesicle Secretory Proteins','Interleukin-10 Receptor alpha Subunit']
+                print('Verified exact reviewed MeSH terminology false positive D050761')
+                continue
             # Narrow approved educational false-positive: one exact MeSH row and one rule only.
             if path.name=='t00-056.js' and path.parent.name=='draft-catalog' and (path.parent==catalog or (path.is_relative_to((root/'app/build').resolve()) and path.is_file() and hashlib.sha256(path.read_bytes()).digest()==hashlib.sha256((catalog/path.name).read_bytes()).digest())) and finding.get('RuleID')=='generic-api-key' and (finding.get('StartLine'),finding.get('StartColumn'),finding.get('EndColumn'))==(137,772,807):
                 try:
