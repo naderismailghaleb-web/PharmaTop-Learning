@@ -10,7 +10,7 @@ permissions:
 jobs:
   qa:
     runs-on: ubuntu-22.04
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
     - name: Checkout
       uses: actions/checkout@v6
@@ -546,14 +546,263 @@ jobs:
         gradle --no-daemon --no-build-cache :app:assembleDebug
         test -s app/build/outputs/apk/debug/app-debug.apk
         echo ACCOUNT_CONTROLS_OFF_NATIVE_COMPILE_PASS
+    - name: Prepare network-disabled synthetic account fixture
+      working-directory: source/PharmaTop-Learning
+      run: |
+        set -euo pipefail
+        umask 077
+        exec >"$RUNNER_TEMP/reader-fixture.log" 2>&1
+        python3 tests/maestro/fixture.py .
+        python3 - . <<'PY_FIXTURE'
+        from pathlib import Path
+        import sys
+        base=Path(sys.argv[1])
+        # Extend exact pre-existing network-disabled testing fixture only.
+        p=base/'app/src/main/java/co/pharmatop/learning/PharmaAuth.java'
+        s=p.read_text()
+        def once(a,b):
+         global s
+         assert s.count(a)==1,a
+         s=s.replace(a,b,1)
+        once('    private boolean qaSignedIn=false;', '''    private boolean qaSignedIn=false,qaRegister=false,qaFirstPassword=false,qaCancelPending=false;''')
+        once('        if("login".equals(action))qaSignedIn=true;', '''        if("login".equals(action))qaSignedIn=true;
+                if("google".equals(action)){qaSignedIn=true;qaRegister=true;qaFirstPassword=true;qaCancelPending=false;}
+                if("firstGooglePassword".equals(action)){
+                    if(!qaRegister||!qaFirstPassword||!"FixtureTest12345".equals(m.optString("password"))){send(obj("type","error","action",action,"note","Synthetic invalid password"));return;}
+                    qaFirstPassword=false;
+                }
+                if("profile".equals(action)){
+                    if(!qaRegister||qaFirstPassword||m.optString("name").length()<2||!m.isNull("ageBand")){send(obj("type","error","action",action,"note","Synthetic invalid profile"));return;}
+                    qaRegister=false;
+                }
+                if("cancelSubscriptionRequest".equals(action)){
+                    if(!qaSignedIn||qaRegister||qaCancelPending){send(obj("type","error","action",action,"note","Synthetic invalid cancellation"));return;}
+                    qaCancelPending=true;
+                }''')
+        once('        if("logout".equals(action))qaSignedIn=false;', '''        if("logout".equals(action)){qaSignedIn=false;qaRegister=false;qaFirstPassword=false;qaCancelPending=false;}''')
+        once('"plan","plus","name","QA Student","email","fixture@example.invalid","passwordSetup","set","hearts",', '''"plan",qaRegister?"registration_required":"plus","googlePasswordRequired",qaFirstPassword,"cancellationAvailable",!qaRegister,"cancellationPending",qaCancelPending,"name","QA Student","email","fixture@example.invalid","passwordSetup",qaFirstPassword?"":"set","hearts",''')
+        p.write_text(s)
+        manifest=(base/'app/src/main/AndroidManifest.xml').read_text()
+        assert 'android.permission.INTERNET' not in manifest
+        print('Synthetic account fixture added; network permission absent.')
+        PY_FIXTURE
+        cp "$RUNNER_TEMP/pt-settings/google-account.yaml" tests/maestro/03-google-account.yaml
+        python3 "$RUNNER_TEMP/pt-v150/qa/adapt_google_nav.py" tests/maestro/03-google-account.yaml
+        rm -rf "$RUNNER_TEMP/pt-settings"
+        python3 "$RUNNER_TEMP/pt-v142-virtual/debug_fixture.py" .
+        cp "$RUNNER_TEMP/pt-v150/qa/native_virtual_v150.py" tests/maestro/native_virtual.py
+        cp "$RUNNER_TEMP/pt-v150/qa/native_motion_v150.py" tests/maestro/native_motion_v150.py
+        cp "$RUNNER_TEMP/pt-v150/qa/native_journey_v150.py" tests/maestro/native_journey_v150.py
+        python3 "$RUNNER_TEMP/pt-v154/qa/apply_debug.py" tests/maestro
+        python3 - <<'PY_QA_ONLY'
+        import base64,hashlib
+        from pathlib import Path
+        p=Path('tests/maestro/native_virtual.py')
+        body=p.read_bytes()
+        assert hashlib.sha256(body).hexdigest()=='d612c40bfc37a367c8766f8e6ee0e031c787567b43f9d1cf0cc77acde8d9496e', 'unexpected preflight physical test baseline'
+        old=base64.b64decode('IGNsaWNrKCcjcHRFeHRyYU9wZW4nKTt3YWl0KGxhbWJkYTp2aXNpYmxlKCcjZXh0cmFUcmFpbmluZycpIGFuZCB2aXNpYmxlKCcjcHRFeHRyYVF1ZXN0aW9uJyksJ3BoeXNpY2FsIGxvY2FsIGJhbmsgc3RhcnQnLDUwKQogYXNzZXJ0IGpzKCd3aW5kb3cucHRTdXBwbGVtZW50YWxEYXRhWyJ2aXJ0dWFsLXBoYXJtYWN5Il0ubGVuZ3RoJyk9PTUwMAogY2hlY2tfdGV4dCgnI3B0RXh0cmFDb3VudCcsJzEgLyA1MDAnLDIwKQogY29ycmVjdD1qcygnd2luZG93LnB0U3VwcGxlbWVudGFsRGF0YVsidmlydHVhbC1waGFybWFjeSJdWzBdLmFuc3dlcicpO2Fzc2VydCBpc2luc3RhbmNlKGNvcnJlY3QsaW50KSBhbmQgY29ycmVjdD49MAogYXNzZXJ0IGpzKCdkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgicHRFeHRyYVF1ZXN0aW9uIikudGV4dENvbnRlbnQnKT09anMoJ3dpbmRvdy5wdFN1cHBsZW1lbnRhbERhdGFbInZpcnR1YWwtcGhhcm1hY3kiXVswXS50ZXh0JykK')
+        new=base64.b64decode('IGNsaWNrKCcjcHRFeHRyYU9wZW4nKQogIyBUaGUgc3VwcGxlbWVudGFsIHByZXNlbnRlciBzZXBhcmF0ZXMgdGhlIG9yaWdpbmFsIHN0b3J5IGFuZCBwcm9tcHQsIGFzIHJlcXVlc3RlZC4KICMgV2FpdCBmb3IgYWN0dWFsIHJvdXRlIGFuZCBmdWxseSByZW5kZXJlZCBxdWVzdGlvbiwgbm90IGEgdHJhbnNpdGlvbmFsIHZpc2libGUgcmVjdC4KIHdhaXQobGFtYmRhOmpzKCJzY3JlZW49PT0nZXh0cmFUcmFpbmluZyciKSBhbmQgdmlzaWJsZSgnI3ZwMTQyRXh0cmFNYWluUXVlc3Rpb24nKSBhbmQgdmlzaWJsZSgnI3B0RXh0cmFPcHRpb25zIGJ1dHRvbicpLCdwaHlzaWNhbCBsb2NhbCBiYW5rIHN0YXJ0IGFuZCByZW5kZXJlZCBxdWVzdGlvbicsNTApCiBhc3NlcnQganMoJ3dpbmRvdy5wdFN1cHBsZW1lbnRhbERhdGFbInZpcnR1YWwtcGhhcm1hY3kiXS5sZW5ndGgnKT09NTAwCiBjaGVja190ZXh0KCcjcHRFeHRyYUNvdW50JywnMSAvIDUwMCcsMjApCiBxPWpzKCd3aW5kb3cucHRTdXBwbGVtZW50YWxEYXRhWyJ2aXJ0dWFsLXBoYXJtYWN5Il1bMF0nKQogY29ycmVjdD1xWydhbnN3ZXInXTthc3NlcnQgaXNpbnN0YW5jZShjb3JyZWN0LGludCkgYW5kIGNvcnJlY3Q+PTAKIHN0b3J5LHByb21wdD1xWyd0ZXh0J10uc3BsaXQoJ1xuXG4nLDEpCiBhc3NlcnQgdmlzaWJsZSgnI3B0RXh0cmFQYXRpZW50JykgYW5kIHRleHQoJyNwdEV4dHJhUGF0aWVudCAudnAxNDItZXh0cmEtc3RvcnknKT09c3RvcnkKIGFzc2VydCB0ZXh0KCcjdnAxNDJFeHRyYU1haW5RdWVzdGlvbicpPT1wcm9tcHQKIGFzc2VydCBqcygiQXJyYXkuZnJvbShkb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCcjcHRFeHRyYU9wdGlvbnMgYnV0dG9uJykpLm1hcCh4PT54LnRleHRDb250ZW50KSIpPT1xWydvcHRpb25zJ10KIHRpbWUuc2xlZXAoLjcpO3NuYXAoJ3YxNTQtbGF6eS1iYW5rLWZpcnN0LXJlbmRlcmVkJykK')
+        assert body.count(old)==1
+        body=body.replace(old,new,1)
+        assert hashlib.sha256(body).hexdigest()=='8b344d55913f91ee2281fdf47f8480a47a75889db18e8bc1e00c76a07bbf57d4'
+        compile(body,str(p),'exec')
+        p.write_bytes(body)
+        PY_QA_ONLY
+        cp "$RUNNER_TEMP/pt-v154/qa/widget_registration.py" tests/maestro/widget_registration.py
+        python3 "$RUNNER_TEMP/pt-v154/v152-rx-inline/qa/install_native_instrumentation.py" .
+        cp "$RUNNER_TEMP/pt-v157/transfer/native_transfer_v157.py" tests/maestro/native_transfer_v157.py
+        rm -rf "$RUNNER_TEMP/pt-v159" "$RUNNER_TEMP/pt-v159.zip"
+        bash "$RUNNER_TEMP/pt-v157/context-ci-debug.sh" . "$RUNNER_TEMP/pt-v157"
+        test "$(sha256sum "$GITHUB_WORKSPACE/build-support/android-v157-handoff/qa-startup-barrier.py" | cut -d ' ' -f 1)" = '95456f4d5049789972a8f4cec19e6879dbdf387baef1f360c6139991198042e3'
+        python3 "$GITHUB_WORKSPACE/build-support/android-v157-handoff/qa-startup-barrier.py" tests/maestro/native_journey_v150.py tests/maestro/native_motion_v150.py
+        rm -rf "$RUNNER_TEMP/pt-v157" "$RUNNER_TEMP/pt-v157.zip"
+        rm -rf "$RUNNER_TEMP/pt-v154"
+        rm -rf "$RUNNER_TEMP/pt-v147" "$RUNNER_TEMP/pt-v148" "$RUNNER_TEMP/pt-v149" "$RUNNER_TEMP/pt-v150"
+        # Media and Library share one position. A fixed anchor must not
+        # drift or bounce just to generate four different coordinates.
+        python3 - <<'PY_ROUTE'
+        from pathlib import Path
+        p=Path('tests/maestro/native_motion_v150.py')
+        s=p.read_text()
+        token="assert len(set((round(x['x'],1),round(x['y'],1),round(x['size'],1)) for x in samples))>=4"
+        lines=s.splitlines(True)
+        matches=[i for i,l in enumerate(lines) if token in l]
+        assert len(matches)==1
+        i=matches[0]
+        check=lines[i].strip()
+        lead=lines[i][:len(lines[i])-len(lines[i].lstrip())]
+        block=[
+         "if screen=='#libraryhub' and len(samples)>=4 and abs(samples[0]['x']-samples[-1]['tx'])<.25 and abs(samples[0]['y']-samples[-1]['ty'])<.25 and abs(samples[0]['size']-samples[-1]['size'])<.25:",
+         "    assert samples[-1]['phase']=='landed' and samples[-1]['p']>=900",
+         "    assert max(abs(x[k]-samples[0][k]) for k in ('x','y','size') for x in samples)<.75, 'shared position drift'",
+         "    print('Verified stationary media-library handoff')",
+         "else:",
+         "    "+check]
+        lines[i]=''.join(lead+j+'\n' for j in block)
+        body=''.join(lines)
+        compile(body,str(p),'exec')
+        p.write_text(body)
+        PY_ROUTE
+        # Give WebView time to flush persisted theme before the synthetic abrupt force-stop.
+        python3 - <<'PY_PERSIST'
+        from pathlib import Path
+        p=Path('tests/maestro/native_transfer_v157.py')
+        s=p.read_text()
+        marker="cleanup();adb('logcat','-c');start();cold=time.monotonic()"
+        assert s.count(marker)==1
+        s=s.replace(marker,'time.sleep(2.5);'+marker)
+        p.write_text(s)
+        PY_PERSIST
+        # Validate the relocated zero-XP explanation and the selected unit at the end of the test.
+        python3 - <<'PY_GOAL'
+        from pathlib import Path
+        p=Path('tests/maestro/native_journey_v150.py')
+        s=p.read_text()
+        lines=s.splitlines(keepends=True)
+        ix=[i for i,line in enumerate(lines) if '#ptPlacementResult' in line and 'assert' in line and 'أساسيات' in line and 'يمنح' in line]
+        assert len(ix)==1
+        i=ix[0]; indent=lines[i].split('assert')[0]
+        lines[i]=indent+"assert 'أساسيات' in text('#ptPlacementResult') and 'الوحدة 1.' in text('#ptPlacementResult') and 'أو تحصل على نقاط' in text('#ptPlacementPanel .sub')\n"
+        out=''.join(lines)
+        old="verify_nodes();assert 'أساسيات' in text('#ptPlacementBadge')"
+        assert out.count(old)==1
+        # Current badge intentionally shows score and assigned unit, rather than the obsolete band label.
+        # Retain and strengthen the low-score route assertion (0–5 must reach unit 1).
+        new="verify_nodes();badge=text('#ptPlacementBadge');assert 'نتيجتك' in badge and 'الوحدة 1' in badge and any(str(score)+' من 12' in badge for score in range(6)),badge"
+        p.write_text(out.replace(old,new))
+        PY_GOAL
+        python3 "$GITHUB_WORKSPACE/build-support/private-bank-135/native-current-dock.py" tests/maestro/native_virtual.py
+        python3 "$GITHUB_WORKSPACE/build-support/private-bank-135/native-supplemental-canonical.py" tests/maestro/native_virtual.py
+        python3 "$RUNNER_TEMP/account-controls/fixture-controls.py" .
+        node --check app/src/main/assets/account.js
+        gradle --no-daemon --no-build-cache :app:assembleDebug :app:assembleDebugAndroidTest
+        test -s app/build/outputs/apk/debug/app-debug.apk
+        test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+        gradle --stop || true
+        free -m
+    - name: Free disposable emulator space
+      run: |
+        for d in /usr/share/dotnet /opt/ghc; do if test -d "$d"; then sudo rm -rf "$d"; fi; done
+        df -h .
+    - name: Enable Linux KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm || true
+        if test -e /dev/kvm; then sudo chmod a+rw /dev/kvm; else echo "KVM unavailable; emulator action will select software fallback."; fi
+    - name: Prepare isolated emulator script
+      run: |
+        python3 -m venv "$RUNNER_TEMP/pt-vpqa-python"
+        "$RUNNER_TEMP/pt-vpqa-python/bin/pip" install --disable-pip-version-check websocket-client==1.8.0
+        # Keep each transport failure retry isolated: never reissue a mutation on the same session.
+        python3 - <<'PY_CDP'
+        from pathlib import Path
+        p=Path('source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py')
+        s=p.read_text()
+        old="websocket.create_connection(page['webSocketDebuggerUrl'],timeout=5,suppress_origin=True)"
+        assert s.count(old)==1
+        p.write_text(s.replace(old,"websocket.create_connection(page['webSocketDebuggerUrl'],timeout=12,suppress_origin=True)"))
+        PY_CDP
+        cat > "$RUNNER_TEMP/pt-new-qa.sh" <<'QA_RUN'
+        set -euo pipefail
+        adb wait-for-device
+        mkdir -p "$RUNNER_TEMP/pt-visual"
+        adb shell svc wifi disable || true
+        adb shell svc data disable || true
+        adb shell cmd connectivity airplane-mode enable
+        test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+        spec="$PT_QA_SPEC"
+        adb shell wm size "${spec%:*}"
+        adb shell wm density "${spec#*:}"
+        adb shell input keyevent 82 || true
+        adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/debug/app-debug.apk
+        adb install --no-incremental -r source/PharmaTop-Learning/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+        adb shell settings put global window_animation_scale 0
+        adb shell settings put global transition_animation_scale 0
+        adb shell settings put global animator_duration_scale 0
+        overall=0
+        run_case(){
+          label="$1";shift
+          for attempt in 1 2; do
+            adb shell am force-stop co.pharmatop.learning
+            adb shell pm clear co.pharmatop.learning
+            adb forward --remove tcp:9238 || true
+            adb logcat -c
+            dir="$RUNNER_TEMP/pt-visual/$label-$attempt";mkdir -p "$dir"
+            log="$dir/output.txt"
+            set +e
+            "$@" 2>&1 | tee "$log" >/dev/null
+            rc=${PIPESTATUS[0]}
+            set -e
+            adb logcat -d -s PTAudioTest:I SoundPool:W AndroidRuntime:E > "$dir/native-audio-log.txt" || true
+            if [ "$rc" -eq 0 ];then echo "FOCUSED $label PASS attempt=$attempt"; return 0;fi
+            adb exec-out screencap -p > "$dir/failure.png" || true
+            adb shell dumpsys activity lastanr > "$dir/last-anr.txt" || true
+            if [ "$attempt" -eq 1 ] && grep -Eq 'WebSocketTimeoutException|TimeoutError: timed out|websocket.*timed out' "$log";then
+              echo "FOCUSED $label transport timeout; retry from clean synthetic fixture only"
+              adb wait-for-device;sleep 3
+              continue
+            fi
+            echo "FOCUSED $label FAIL attempt=$attempt";return "$rc"
+          done
+        }
+        PY="$RUNNER_TEMP/pt-vpqa-python/bin/python"
+        SRC="source/PharmaTop-Learning/tests/maestro/native_transfer_v157.py"
+        adb shell settings put global window_animation_scale 0
+        adb shell settings put global transition_animation_scale 0
+        adb shell settings put global animator_duration_scale 0
+        run_case account-controls "$PY" "$RUNNER_TEMP/account-controls/native-account-controls.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
+        run_case reviewed-bank "$PY" "$GITHUB_WORKSPACE/build-support/student-overlay-v4-final/native-reviewed-bank.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
+        exit "$overall"
+        QA_RUN
+        chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
+    - name: Maestro native emulator on known-compatible Android 12
+      uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+      env:
+        MAESTRO_CLI_NO_ANALYTICS: 'true'
+        JAVA_TOOL_OPTIONS: -Xmx768m
+        PT_QA_SPEC: '720x1600:280'
+        PT_QA_PROFILE: pixel_2
+      with:
+        api-level: 31
+        target: google_apis
+        arch: x86_64
+        profile: pixel_2
+        disable-animations: true
+        emulator-boot-timeout: 900
+        disable-linux-hw-accel: auto
+        emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 3072 -cores 2 -feature -Vulkan
+        script: bash "$RUNNER_TEMP/pt-new-qa.sh"
+    - name: Encrypt synthetic native visual recording
+      if: always()
+      run: |
+        set -euo pipefail
+        umask 077
+        if [ ! -d "$RUNNER_TEMP/pt-visual" ]; then exit 0; fi
+        mkdir -p "$GITHUB_WORKSPACE/protected-visual"
+        cd "$RUNNER_TEMP/pt-visual"
+        zip -qr "$RUNNER_TEMP/pt-visual.zip" .
+        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVOVENDQXAyZ0F3SUJBZ0lVUGNPZk9FN29HUXRWYVdFQ3Nsa2ZWeUg2UGNFd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0tqRW9NQ1lHQTFVRUF3d2ZVR2hoY20xaFZHOXdJR2x1ZEdWeWJtRnNJREV6TUNCa1pXeHBkbVZ5ZVRBZQpGdzB5TnpBeE1ERXdPVEUzTWpGYUZ3MHlOekF4TURZd09URTNNakZhTUNveEtEQW1CZ05WQkFNTUgxQm9ZWEp0CllWUnZjQ0JwYm5SbGNtNWhiQ0F4TXpBZ1pHVnNhWFpsY25rd2dnR2lNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUIKandBd2dnR0tBb0lCZ1FEcGJ1bGRTSGUwdisrZm5tYXh3cWR2dVczTFI1RlNVUlNQd24vV05vN1Z3QjU3Tm9INgp2YmRTMTBrUWRlUGcydGNZQXBGdTdKNGF1VWV4WS9OSlJFL2dTWXE2a1FWS0FIL3dhNURWNjIzZUlLWUFUYW1lCnQ0bFJhUGZaeGJ3ZTV0QUZqcWRLMEtaeDlGL3F4VStGK3pIb3dFY3BHREIvSDU1NXB3TEpRWjRVZmR6bU1YdlYKdTRtaUtUK01iTWs5NllrZU5nTW1XY1AwZis2VTUwbmROeW9HcmlwMHlQMTF2RndsQnQzbDQwY2ova0hDVjcyRApWRk9BLzlRY3BQNlNkRUhGNlA2VlpNanVPNGlLYlVWWk84UWRtM2pWL1ExWThWeWFLa0ZCYThrdjNSUmtOTU44CjMwelh2QytRbGdqV2RLRmFWdEVHOTBtYmMyVW9pdGhwSGFndmdOUXVra0pVQjUvcVQzbmxsdlVkNlBQYUdIblgKa3pkZDNSa1hOMGNFWExhUXA2SzJtV2U5SGZvZEo5QzYyNU5LRVl4SEx4bDdScTM4dFBxUkFaS014T3plcGw3UwpDWmI5cjFackNVUnJIVmlPaE4xM01Idm9uYjFwUDY2dWk2NDBNeUp6WmdnVUNEODNVUjF5eFNGQ1RDUW5rZjg1CkxPNDk3cUtheGFjMkVWRUNBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIKMWQ2ck1COEdBMVVkSXdRWU1CYUFGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIxZDZyTUE4R0ExVWRFd0VCL3dRRgpNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFHclgzbitKYnhHSm91bVFYazc5NlUyVU5yVFJlTDh1Cm1ETFFYcmlrZWJWV1VuVkFpSklHcS9VbEJlaG9IR3ljcitVMTJJUmd4T1ljbGVWYzcwS29kbDh4ZlF1Q3hkangKNWc1elEzdFQ0WndOSi9OSzArUW44T1hzUFUvU2owRnhrWlpCVEtnbkZrcVhyYnFXejNFYTVWaHBqNXJSZ0JnVwp6NlBHY0YyU3ZpRlY5cng5MWg0TmQzQ2JUVGVhUi95RjYrU2lWTFE2YmpRMmRNcHU2N2tlOEJuTzI5L0luUTA0Ck8wUlJrcEQvU2xZWVpDaXN5Zy9qSXdVdTRFODdzWmRDejh6Zlp6WFBoaEcyUGNJNFhIYXc1TXFIWWduelhmNE8KVG8zQnJjU1ViZk56RTk5TVU1U3A2d1lJaXJKdHJkZU96SXRIdlc5K3dKL2hUSk1MTENYRXp5WEhDQUtteks0dwp2ZXJleVFLUXNUZitnZzg2UVFCQUZRV0ZlWVVZSjgyL2xKR3ZRWTdRM3VFL09VUXRSMjl2WnNLanEram9pZzN2CkpQN0xDU25DRmwrMTc4RzJ3NDlrcDFiUjZraE9XbEtXdDdtdFA0MnAzeGxCSlZjQ1JaUHNwVFBoZDRlMjZrTDQKZ1BXZk83WVB2R2hTMWtydUlldEtlci92cjNyc0hCNzhHZz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/nav-130-delivery.crt.pem"
+        openssl cms -encrypt -aes-256-gcm -binary -in "$RUNNER_TEMP/pt-visual.zip" -outform DER -out "$GITHUB_WORKSPACE/protected-visual/visual.cms" "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/nav-130-delivery.crt.pem"
+        rm -f "$RUNNER_TEMP/nav-130-delivery.crt.pem"
+        rm -rf "$RUNNER_TEMP/pt-visual" "$RUNNER_TEMP/pt-visual.zip" "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+    - name: Upload encrypted visual evidence
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: Protected-Reader-exact-140-native-regression-encrypted
+        path: protected-visual/visual.cms
+        if-no-files-found: ignore
+        retention-days: 1
     - name: Encrypt private patch and compile diagnostics
       if: always()
       run: |
         set -euo pipefail
         umask 077
         mkdir -p protected-reader-output
-        touch "$RUNNER_TEMP/reader-patch.log" "$RUNNER_TEMP/reader-compile.log"
-        tar -czf "$RUNNER_TEMP/reader-diagnostics.tar.gz" -C "$RUNNER_TEMP" reader-patch.log reader-compile.log
+        touch "$RUNNER_TEMP/reader-patch.log" "$RUNNER_TEMP/reader-compile.log" "$RUNNER_TEMP/reader-fixture.log"
+        tar -czf "$RUNNER_TEMP/reader-diagnostics.tar.gz" -C "$RUNNER_TEMP" reader-patch.log reader-compile.log reader-fixture.log
         printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
         printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVOVENDQXAyZ0F3SUJBZ0lVUGNPZk9FN29HUXRWYVdFQ3Nsa2ZWeUg2UGNFd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0tqRW9NQ1lHQTFVRUF3d2ZVR2hoY20xaFZHOXdJR2x1ZEdWeWJtRnNJREV6TUNCa1pXeHBkbVZ5ZVRBZQpGdzB5TnpBeE1ERXdPVEUzTWpGYUZ3MHlOekF4TURZd09URTNNakZhTUNveEtEQW1CZ05WQkFNTUgxQm9ZWEp0CllWUnZjQ0JwYm5SbGNtNWhiQ0F4TXpBZ1pHVnNhWFpsY25rd2dnR2lNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUIKandBd2dnR0tBb0lCZ1FEcGJ1bGRTSGUwdisrZm5tYXh3cWR2dVczTFI1RlNVUlNQd24vV05vN1Z3QjU3Tm9INgp2YmRTMTBrUWRlUGcydGNZQXBGdTdKNGF1VWV4WS9OSlJFL2dTWXE2a1FWS0FIL3dhNURWNjIzZUlLWUFUYW1lCnQ0bFJhUGZaeGJ3ZTV0QUZqcWRLMEtaeDlGL3F4VStGK3pIb3dFY3BHREIvSDU1NXB3TEpRWjRVZmR6bU1YdlYKdTRtaUtUK01iTWs5NllrZU5nTW1XY1AwZis2VTUwbmROeW9HcmlwMHlQMTF2RndsQnQzbDQwY2ova0hDVjcyRApWRk9BLzlRY3BQNlNkRUhGNlA2VlpNanVPNGlLYlVWWk84UWRtM2pWL1ExWThWeWFLa0ZCYThrdjNSUmtOTU44CjMwelh2QytRbGdqV2RLRmFWdEVHOTBtYmMyVW9pdGhwSGFndmdOUXVra0pVQjUvcVQzbmxsdlVkNlBQYUdIblgKa3pkZDNSa1hOMGNFWExhUXA2SzJtV2U5SGZvZEo5QzYyNU5LRVl4SEx4bDdScTM4dFBxUkFaS014T3plcGw3UwpDWmI5cjFackNVUnJIVmlPaE4xM01Idm9uYjFwUDY2dWk2NDBNeUp6WmdnVUNEODNVUjF5eFNGQ1RDUW5rZjg1CkxPNDk3cUtheGFjMkVWRUNBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIKMWQ2ck1COEdBMVVkSXdRWU1CYUFGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIxZDZyTUE4R0ExVWRFd0VCL3dRRgpNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFHclgzbitKYnhHSm91bVFYazc5NlUyVU5yVFJlTDh1Cm1ETFFYcmlrZWJWV1VuVkFpSklHcS9VbEJlaG9IR3ljcitVMTJJUmd4T1ljbGVWYzcwS29kbDh4ZlF1Q3hkangKNWc1elEzdFQ0WndOSi9OSzArUW44T1hzUFUvU2owRnhrWlpCVEtnbkZrcVhyYnFXejNFYTVWaHBqNXJSZ0JnVwp6NlBHY0YyU3ZpRlY5cng5MWg0TmQzQ2JUVGVhUi95RjYrU2lWTFE2YmpRMmRNcHU2N2tlOEJuTzI5L0luUTA0Ck8wUlJrcEQvU2xZWVpDaXN5Zy9qSXdVdTRFODdzWmRDejh6Zlp6WFBoaEcyUGNJNFhIYXc1TXFIWWduelhmNE8KVG8zQnJjU1ViZk56RTk5TVU1U3A2d1lJaXJKdHJkZU96SXRIdlc5K3dKL2hUSk1MTENYRXp5WEhDQUtteks0dwp2ZXJleVFLUXNUZitnZzg2UVFCQUZRV0ZlWVVZSjgyL2xKR3ZRWTdRM3VFL09VUXRSMjl2WnNLanEram9pZzN2CkpQN0xDU25DRmwrMTc4RzJ3NDlrcDFiUjZraE9XbEtXdDdtdFA0MnAzeGxCSlZjQ1JaUHNwVFBoZDRlMjZrTDQKZ1BXZk83WVB2R2hTMWtydUlldEtlci92cjNyc0hCNzhHZz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/nav-130-delivery.crt.pem"
         openssl cms -encrypt -aes-256-gcm -binary -in "$RUNNER_TEMP/reader-diagnostics.tar.gz" -outform DER -out protected-reader-output/diagnostics.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/nav-130-delivery.crt.pem"
