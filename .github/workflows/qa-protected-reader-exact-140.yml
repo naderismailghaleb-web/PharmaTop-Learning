@@ -1,9 +1,9 @@
-name: PharmaTop 1.0 code 141 seasonal signed owner QA
+name: PharmaTop 1.0 code 142 custom themes and Rx owner QA
 'on':
   workflow_dispatch: {}
   push:
     branches:
-    - integration/appearance-reader-141-owner
+    - integration/season-visual-142-owner
     paths:
     - .github/workflows/qa-protected-reader-exact-140.yml
 permissions:
@@ -191,14 +191,22 @@ jobs:
         rm -f "$RUNNER_TEMP/reader.key"
         test "$(sha256sum "$RUNNER_TEMP/reader.zip" | cut -d ' ' -f 1)" = 'df6078c8a4850e223539eb86a52e49615a17410ada848506ab6c335a68094c7b'
         echo READER_CANDIDATE_HASH_VERIFIED
-        base64 -d build-support/season-appearance-qa/season.enc.b64 > "$RUNNER_TEMP/season.enc"
-        base64 -d build-support/season-appearance-qa/season-key-wrapped.bin.b64 > "$RUNNER_TEMP/season-wrapped.bin"
-        test "$(sha256sum "$RUNNER_TEMP/season.enc" | cut -d ' ' -f 1)" = '547b3b8d2535ee88ca028506e2b84312d5fd8bd276f0851286c6f8b0160a866f'
-        test "$(sha256sum "$RUNNER_TEMP/season-wrapped.bin" | cut -d ' ' -f 1)" = '1b29f9ec4c4a89b0290b32f055b1359808b1cecdc57c876e196327e3112df1ae'
+        base64 -d build-support/season-appearance-qa/season142.enc.b64 > "$RUNNER_TEMP/season.enc"
+        base64 -d build-support/season-appearance-qa/season142-wrapped.bin.b64 > "$RUNNER_TEMP/season-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/season.enc" | cut -d ' ' -f 1)" = '85169625926282b39e9f0b57e6aeeccb52a4258b5b956e0dad6a02ea7dbc2cdd'
+        test "$(sha256sum "$RUNNER_TEMP/season-wrapped.bin" | cut -d ' ' -f 1)" = '406ed024a9e3d82b95a223253c09ebacaab4d597b1c73bdc7e107187ad9073dd'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/season-wrapped.bin" "$RUNNER_TEMP/season.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/season.key" "$RUNNER_TEMP/season.enc" "$RUNNER_TEMP/season.zip"
         rm -f "$RUNNER_TEMP/season.key" "$RUNNER_TEMP/season.enc" "$RUNNER_TEMP/season-wrapped.bin"
-        test "$(sha256sum "$RUNNER_TEMP/season.zip" | cut -d ' ' -f 1)" = '590c7060c1b8bf3d0b23cb4b03908d809965e97dc1e405ea8ea7b487508cc433'
+        test "$(sha256sum "$RUNNER_TEMP/season.zip" | cut -d ' ' -f 1)" = 'c7c47dbfc09bb95db84c223bd623d9c4d55c03e455787c29c417bb02f4f27891'
+        base64 -d build-support/season-appearance-qa/rx142.enc.b64 > "$RUNNER_TEMP/rx142.enc"
+        base64 -d build-support/season-appearance-qa/rx142-wrapped.bin.b64 > "$RUNNER_TEMP/rx142-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/rx142.enc" | cut -d ' ' -f 1)" = 'a3ca2d2a4ecdd56cf5818435e9838bc2cb5e84d1ef4290285154c61a2b6be417'
+        test "$(sha256sum "$RUNNER_TEMP/rx142-wrapped.bin" | cut -d ' ' -f 1)" = 'eb5bf6107ea8323f2e71d5e3fcbe8efa037dbec43156a0f7d8b451beabc464e9'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/rx142-wrapped.bin" "$RUNNER_TEMP/rx142.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/rx142.key" "$RUNNER_TEMP/rx142.enc" "$RUNNER_TEMP/rx142.zip"
+        rm -f "$RUNNER_TEMP/rx142.key" "$RUNNER_TEMP/rx142.enc" "$RUNNER_TEMP/rx142-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/rx142.zip" | cut -d ' ' -f 1)" = 'a16f55d5c4ba94354aa2ff894b985f7a0826e48159a79ec3c4728f47c0c6f2fa'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -380,7 +388,7 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 141').replace("versionName '1.5.4'","versionName '1.0'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 142').replace("versionName '1.5.4'","versionName '1.0'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         mkdir -p "$RUNNER_TEMP/pt-v157"
@@ -530,6 +538,18 @@ jobs:
         print('Exact source delta checked, all other files byte-identical')
         PY
         rm -rf "$RUNNER_TEMP/protected-reader-qa" "$RUNNER_TEMP/reader.zip"
+    - name: Apply authenticated Rx sequence overlay and verify host path model
+      run: |
+        set -euo pipefail
+        umask 077
+        mkdir -m 700 "$RUNNER_TEMP/rx142" "$RUNNER_TEMP/rx142-tests"
+        unzip -q "$RUNNER_TEMP/rx142.zip" -d "$RUNNER_TEMP/rx142"
+        python3 "$RUNNER_TEMP/rx142/tests/test_patch.py"
+        javac -d "$RUNNER_TEMP/rx142-tests" "$RUNNER_TEMP/rx142/RxSequenceState.java" "$RUNNER_TEMP/rx142/tests/RxSequenceStateTest.java"
+        java -cp "$RUNNER_TEMP/rx142-tests" co.pharmatop.learning.RxSequenceStateTest
+        python3 "$RUNNER_TEMP/rx142/apply_rx_sequence.py" source/PharmaTop-Learning
+        echo RX_SEQUENCE_PATCH_APPLIED
+        rm -rf "$RUNNER_TEMP/rx142" "$RUNNER_TEMP/rx142-tests" "$RUNNER_TEMP/rx142.zip"
     - name: Apply seasonal cosmetic client patch
       run: |
         set -euo pipefail
@@ -699,7 +719,7 @@ jobs:
         "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='141' versionName='1.0'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='142' versionName='1.0'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Independently verify signed reviewed content and absence of private catalog
@@ -742,7 +762,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-141-Seasonal-Student-Signed-Private
+        name: PharmaTop-142-CustomTheme-Rx-Student-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -799,6 +819,12 @@ jobs:
                 }''')
         once('        if("logout".equals(action))qaSignedIn=false;', '''        if("logout".equals(action)){qaSignedIn=false;qaRegister=false;qaFirstPassword=false;qaCancelPending=false;}''')
         once('"plan","plus","name","QA Student","email","fixture@example.invalid","passwordSetup","set","hearts",', '''"plan",qaRegister?"registration_required":"plus","googlePasswordRequired",qaFirstPassword,"cancellationAvailable",!qaRegister,"cancellationPending",qaCancelPending,"name","QA Student","email","fixture@example.invalid","passwordSetup",qaFirstPassword?"":"set","hearts",''')
+        # Select two real decorative themes with synthetic schedule data only.
+        if '${{ matrix.profile }}'=='pixel_3':
+         s=s.replace('"preset","ramadan","palette","gold","title","Synthetic seasonal QA"','"preset","new_year","palette","navy","title","Synthetic seasonal QA"',1)
+        else:
+         # A custom style parsed over the same public v1 schedule; no live asset requests.
+         s=s.replace('"message","Synthetic only","start_ms"', '"message","Synthetic only","theme_id","00000000-0000-0000-0000-000000000002","theme",obj("accent","#997136","soft","#FFF5DD","bright","#EAC976","dark","#49371C","animation","float","art_path",JSONObject.NULL,"particle_path",JSONObject.NULL,"header_path",JSONObject.NULL,"placements",new JSONArray().put("welcome").put("home").put("journey").put("challenge").put("media").put("library").put("arena")),"start_ms"',1)
         p.write_text(s)
         manifest=(base/'app/src/main/AndroidManifest.xml').read_text()
         assert 'android.permission.INTERNET' not in manifest
@@ -978,12 +1004,21 @@ jobs:
         from pathlib import Path
         p=Path('build-support/student-overlay-v4-final/native-reviewed-bank.py')
         s=p.read_text()
+        preset='new_year' if '${{ matrix.profile }}'=='pixel_3' else 'ramadan'
         a=' login()\n'
-        b=' login()\n wait(lambda:js("window.ptSeasonCore && document.querySelector(\\"#path .pt-season-banner strong\\").textContent===\\"Synthetic seasonal QA\\"") , "cosmetic schedule fixture received", 20)\n if not visible("#path"):click("#ptNavHome")\n wait(lambda:js("document.documentElement.dataset.ptSeason===\\"ramadan\\""),"season visible on home",20)\n snap("seasonal-home")\n'
+        b=' login()\n if not visible("#path"):click("#ptNavHome")\n wait(lambda:js("window.ptSeasonCore && document.querySelector(\\"#path .pt-season-banner strong\\").textContent===\\"Synthetic seasonal QA\\"") , "cosmetic schedule fixture received", 20)\n wait(lambda:js("document.documentElement.dataset.ptSeason===\\"'+preset+'\\"&&!document.querySelector(\\".pt-season-ambient\\").hidden&&document.querySelectorAll(\\".pt-season-particle\\").length===8"),"season and side decorations visible on home",20)\n snap("seasonal-home")\n'
+        assert s.count(a)==1
+        s=s.replace(a,b,1)
+        a=" wait(lambda:visible('#lab') and js(\"screen==='lab'\"),'physical lab route',30)"
+        b=a+'\n wait(lambda:js("document.documentElement.dataset.ptSeason===\\"'+preset+'\\"&&!document.querySelector(\\".pt-season-ambient\\").hidden"),"decorations on challenge selection",10)\n snap("seasonal-challenge-lab")'
+        assert s.count(a)==1
+        s=s.replace(a,b,1)
+        a=" wait(lambda:visible('#playChallenge'),'graded track control',25);click('#playChallenge')"
+        b=" wait(lambda:visible('#playChallenge'),'graded track control',25)\n wait(lambda:js(\"!!document.documentElement.dataset.ptSeason&&!document.querySelector('.pt-season-ambient').hidden\"),\"decorations on track entry\",10)\n snap(\"seasonal-track\")\n click('#playChallenge')"
         assert s.count(a)==1
         s=s.replace(a,b,1)
         a=" wait(lambda:visible('#options .option'),'graded answers',30)"
-        b=a+'\n wait(lambda:js("!document.documentElement.hasAttribute(\\"data-pt-season-shell\\")&&!document.querySelector(\\"#lesson .pt-season-banner\\")"),"season does not alter exercise",10)'
+        b=a+'\n wait(lambda:js("!document.documentElement.hasAttribute(\\"data-pt-season-shell\\")&&document.querySelector(\\".pt-season-ambient\\").hidden&&!document.querySelector(\\"#lesson .pt-season-banner\\")"),"season does not alter exercise",10)'
         assert s.count(a)==1
         s=s.replace(a,b,1)
         compile(s,'native-reviewed-season.py','exec')
@@ -1024,7 +1059,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-141-Seasonal-Fixture-Visual-${{ matrix.profile }}
+        name: PharmaTop-142-CustomTheme-Fixture-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
@@ -1041,6 +1076,7 @@ jobs:
         rm -rf "$RUNNER_TEMP/pt-v141" "$RUNNER_TEMP/pt-v141.zip" "$RUNNER_TEMP/pt-v141.key"
 
         rm -rf "$RUNNER_TEMP/pt-v142-virtual" "$RUNNER_TEMP/pt-v142-virtual.zip" "$RUNNER_TEMP/pt-v142-virtual.key"
+        rm -rf "$RUNNER_TEMP/rx142" "$RUNNER_TEMP/rx142-tests" "$RUNNER_TEMP/rx142.zip" "$RUNNER_TEMP/rx142.key" "$RUNNER_TEMP/rx142.enc" "$RUNNER_TEMP/rx142-wrapped.bin" "$RUNNER_TEMP/season-qa" "$RUNNER_TEMP/season.zip" "$RUNNER_TEMP/season.key"
     strategy:
       fail-fast: false
       matrix:
