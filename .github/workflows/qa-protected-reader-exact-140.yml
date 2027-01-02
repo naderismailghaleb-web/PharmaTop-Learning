@@ -544,6 +544,7 @@ jobs:
         exec >>"$RUNNER_TEMP/reader-patch.log" 2>&1
         mkdir -m 700 "$RUNNER_TEMP/season-qa"
         unzip -q "$RUNNER_TEMP/season.zip" -d "$RUNNER_TEMP/season-qa"
+        cp source/PharmaTop-Learning/app/src/main/java/co/pharmatop/learning/PharmaAuth.java "$RUNNER_TEMP/pre-season-native.java"
         python3 "$RUNNER_TEMP/season-qa/apply_season.py" source/PharmaTop-Learning
         node --check source/PharmaTop-Learning/app/src/main/assets/pt-hub/season-core.js
         node --check source/PharmaTop-Learning/app/src/main/assets/pt-hub/season-client.js
@@ -577,6 +578,9 @@ jobs:
         set -euo pipefail
         umask 077
         exec >"$RUNNER_TEMP/reader-fixture.log" 2>&1
+        # Production candidate already compiled. Restore original native entry only for existing offline test instrumentation; keep all cosmetic assets.
+        cp "$RUNNER_TEMP/pre-season-native.java" app/src/main/java/co/pharmatop/learning/PharmaAuth.java
+        rm -f "$RUNNER_TEMP/pre-season-native.java"
         python3 tests/maestro/fixture.py .
         python3 - . <<'PY_FIXTURE'
         from pathlib import Path
