@@ -1,9 +1,9 @@
-name: PharmaTop 1.0 code 142 custom themes and Rx owner QA
+name: PharmaTop 1.0 code 143 protected reader owner QA
 'on':
   workflow_dispatch: {}
   push:
     branches:
-    - integration/season-visual-142-owner
+    - integration/protected-books-143-owner
     paths:
     - .github/workflows/qa-protected-reader-exact-140.yml
 permissions:
@@ -207,14 +207,30 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/rx142.key" "$RUNNER_TEMP/rx142.enc" "$RUNNER_TEMP/rx142.zip"
         rm -f "$RUNNER_TEMP/rx142.key" "$RUNNER_TEMP/rx142.enc" "$RUNNER_TEMP/rx142-wrapped.bin"
         test "$(sha256sum "$RUNNER_TEMP/rx142.zip" | cut -d ' ' -f 1)" = 'a16f55d5c4ba94354aa2ff894b985f7a0826e48159a79ec3c4728f47c0c6f2fa'
-        base64 -d build-support/season-appearance-qa/rx142qa.enc.b64 > "$RUNNER_TEMP/rx142qa.enc"
-        base64 -d build-support/season-appearance-qa/rx142qa-wrapped.bin.b64 > "$RUNNER_TEMP/rx142qa-wrapped.bin"
-        test "$(sha256sum "$RUNNER_TEMP/rx142qa.enc" | cut -d ' ' -f 1)" = '849ce3576c7ccda2ed7eb627da6c84d5c5815b628679834034c6b06a2d5d027a'
-        test "$(sha256sum "$RUNNER_TEMP/rx142qa-wrapped.bin" | cut -d ' ' -f 1)" = '4a7216aa65ce394e588da047f20172b6d7ff6aa1f39d3cf6c0d029cf111348dc'
+        base64 -d build-support/season-appearance-qa/rx142qa-r2.enc.b64 > "$RUNNER_TEMP/rx142qa.enc"
+        base64 -d build-support/season-appearance-qa/rx142qa-r2-wrapped.bin.b64 > "$RUNNER_TEMP/rx142qa-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/rx142qa.enc" | cut -d ' ' -f 1)" = 'a8ec2a57fe223e3963bac80fa99c547c159605ec748c74dfb3e178c3fd0f38b7'
+        test "$(sha256sum "$RUNNER_TEMP/rx142qa-wrapped.bin" | cut -d ' ' -f 1)" = '96390d31571c8fa77a104b71284f438d7b16d0e2727ac84ace8fa0d372c75cd6'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/rx142qa-wrapped.bin" "$RUNNER_TEMP/rx142qa.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/rx142qa.key" "$RUNNER_TEMP/rx142qa.enc" "$RUNNER_TEMP/rx142qa.zip"
         rm -f "$RUNNER_TEMP/rx142qa.key" "$RUNNER_TEMP/rx142qa.enc" "$RUNNER_TEMP/rx142qa-wrapped.bin"
-        test "$(sha256sum "$RUNNER_TEMP/rx142qa.zip" | cut -d ' ' -f 1)" = 'c1ebf87e8227edbd61e3e08a8a957a955376d90d1c0e8e0f37c87f33828fd48e'
+        test "$(sha256sum "$RUNNER_TEMP/rx142qa.zip" | cut -d ' ' -f 1)" = '9e390e29448275a36e8bc0adcfb828da872a7b21a838bedda23e31f87b260b5b'
+        base64 -d build-support/season-appearance-qa/book143.enc.b64 > "$RUNNER_TEMP/book143.enc"
+        base64 -d build-support/season-appearance-qa/book143-wrapped.bin.b64 > "$RUNNER_TEMP/book143-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/book143.enc" | cut -d ' ' -f 1)" = '7fd9828da9b29fa5ac608fc0cb45533395134c8577dce35d74a2a282328ecd62'
+        test "$(sha256sum "$RUNNER_TEMP/book143-wrapped.bin" | cut -d ' ' -f 1)" = '3a57925199ace9bbf68c25cda4968257bab5ff52fa7d034af8f80679ade010a1'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/book143-wrapped.bin" "$RUNNER_TEMP/book143.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/book143.key" "$RUNNER_TEMP/book143.enc" "$RUNNER_TEMP/book143.zip"
+        rm -f "$RUNNER_TEMP/book143.key" "$RUNNER_TEMP/book143.enc" "$RUNNER_TEMP/book143-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/book143.zip" | cut -d ' ' -f 1)" = '1db3ef4032467eb4b0fe1c9959a32b3c994c8225d35d99f27519c0d58df75b4f'
+        base64 -d build-support/season-appearance-qa/book143qa.enc.b64 > "$RUNNER_TEMP/book143qa.enc"
+        base64 -d build-support/season-appearance-qa/book143qa-wrapped.bin.b64 > "$RUNNER_TEMP/book143qa-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/book143qa.enc" | cut -d ' ' -f 1)" = '02f1f0187d3b1a2375899c4b851b132eb5dae094b442ed7b4844b73cbbb7e259'
+        test "$(sha256sum "$RUNNER_TEMP/book143qa-wrapped.bin" | cut -d ' ' -f 1)" = 'aa887c0ffcdc05d60ad98f58f21989b0dfc6d7a3e8aa2b52254489b8e218e46d'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/book143qa-wrapped.bin" "$RUNNER_TEMP/book143qa.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/book143qa.key" "$RUNNER_TEMP/book143qa.enc" "$RUNNER_TEMP/book143qa.zip"
+        rm -f "$RUNNER_TEMP/book143qa.key" "$RUNNER_TEMP/book143qa.enc" "$RUNNER_TEMP/book143qa-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/book143qa.zip" | cut -d ' ' -f 1)" = '26cd1d2d7fd9fab77215ffd3fd7ad3e1ecc28a74c90959e8e53b5b32dc1cabf3'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -396,7 +412,7 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 142').replace("versionName '1.5.4'","versionName '1.0'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 143').replace("versionName '1.5.4'","versionName '1.0'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         mkdir -p "$RUNNER_TEMP/pt-v157"
@@ -576,6 +592,15 @@ jobs:
         assert.equal(core.active(core.accept(raw,n),n).preset,'ramadan');assert.equal(core.active(core.accept(raw,n),n+1000),null);assert.equal(core.normalize({...raw,events:[{...e,preset:'invalid'}]}),null);
         SEASON_CORE
         rm -rf "$RUNNER_TEMP/season-qa" "$RUNNER_TEMP/season.zip"
+    - name: Apply exact protected reader completion
+      run: |
+        set -euo pipefail
+        umask 077
+        mkdir -m 700 "$RUNNER_TEMP/book143"
+        unzip -q "$RUNNER_TEMP/book143.zip" -d "$RUNNER_TEMP/book143"
+        python3 "$RUNNER_TEMP/book143/apply_book_reader_finish.py" source/PharmaTop-Learning
+        rm -rf "$RUNNER_TEMP/book143" "$RUNNER_TEMP/book143.zip"
+        echo BOOK_READER_PATCH_APPLIED
     - name: Setup Android SDK
       uses: android-actions/setup-android@v4
       with:
@@ -727,7 +752,7 @@ jobs:
         "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='142' versionName='1.0'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='143' versionName='1.0'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Independently verify signed reviewed content and absence of private catalog
@@ -770,7 +795,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-142-CustomTheme-Rx-Student-Signed-Private
+        name: PharmaTop-143-Protected-Book-Student-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -866,6 +891,10 @@ jobs:
         unzip -q "$RUNNER_TEMP/rx142qa.zip" -d "$RUNNER_TEMP/rx142qa"
         python3 "$RUNNER_TEMP/rx142qa/install_rx_sequence_fixture.py" .
         rm -rf "$RUNNER_TEMP/rx142qa" "$RUNNER_TEMP/rx142qa.zip"
+        mkdir -m 700 "$RUNNER_TEMP/book143qa"
+        unzip -q "$RUNNER_TEMP/book143qa.zip" -d "$RUNNER_TEMP/book143qa"
+        python3 "$RUNNER_TEMP/book143qa/apply_offline_book_qa.py" .
+        rm -rf "$RUNNER_TEMP/book143qa" "$RUNNER_TEMP/book143qa.zip"
         cp "$RUNNER_TEMP/pt-v157/transfer/native_transfer_v157.py" tests/maestro/native_transfer_v157.py
         rm -rf "$RUNNER_TEMP/pt-v159" "$RUNNER_TEMP/pt-v159.zip"
         bash "$RUNNER_TEMP/pt-v157/context-ci-debug.sh" . "$RUNNER_TEMP/pt-v157"
@@ -1005,7 +1034,7 @@ jobs:
         adb shell settings put global animator_duration_scale 0
         run_case account-controls "$PY" "$RUNNER_TEMP/account-controls/native-account-controls.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
         run_case reviewed-bank "$PY" "$RUNNER_TEMP/native-reviewed-season.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
-        run_case rx-sequence bash -c 'adb shell am instrument -w co.pharmatop.learning.test/co.pharmatop.learning.RxInlineInstrumentation >"$RUNNER_TEMP/rx-native.txt" 2>&1; cat "$RUNNER_TEMP/rx-native.txt"; grep -F RX_SEQUENCE_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt" && grep -F RX_INLINE_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt"' || overall=1
+        run_case rx-sequence bash -c 'adb shell am instrument -w co.pharmatop.learning.test/co.pharmatop.learning.RxInlineInstrumentation >"$RUNNER_TEMP/rx-native.txt" 2>&1; cat "$RUNNER_TEMP/rx-native.txt"; grep -F RX_SEQUENCE_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt" && grep -F RX_INLINE_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt" && grep -F BOOK_READER_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt"' || overall=1
         exit "$overall"
         QA_RUN
         chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
@@ -1072,7 +1101,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-142-CustomTheme-Fixture-Visual-${{ matrix.profile }}
+        name: PharmaTop-143-Protected-Book-Fixture-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
