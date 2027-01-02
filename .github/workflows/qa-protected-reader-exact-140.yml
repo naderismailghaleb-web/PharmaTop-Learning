@@ -207,6 +207,14 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/rx142.key" "$RUNNER_TEMP/rx142.enc" "$RUNNER_TEMP/rx142.zip"
         rm -f "$RUNNER_TEMP/rx142.key" "$RUNNER_TEMP/rx142.enc" "$RUNNER_TEMP/rx142-wrapped.bin"
         test "$(sha256sum "$RUNNER_TEMP/rx142.zip" | cut -d ' ' -f 1)" = 'a16f55d5c4ba94354aa2ff894b985f7a0826e48159a79ec3c4728f47c0c6f2fa'
+        base64 -d build-support/season-appearance-qa/rx142qa.enc.b64 > "$RUNNER_TEMP/rx142qa.enc"
+        base64 -d build-support/season-appearance-qa/rx142qa-wrapped.bin.b64 > "$RUNNER_TEMP/rx142qa-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/rx142qa.enc" | cut -d ' ' -f 1)" = '849ce3576c7ccda2ed7eb627da6c84d5c5815b628679834034c6b06a2d5d027a'
+        test "$(sha256sum "$RUNNER_TEMP/rx142qa-wrapped.bin" | cut -d ' ' -f 1)" = '4a7216aa65ce394e588da047f20172b6d7ff6aa1f39d3cf6c0d029cf111348dc'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/rx142qa-wrapped.bin" "$RUNNER_TEMP/rx142qa.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/rx142qa.key" "$RUNNER_TEMP/rx142qa.enc" "$RUNNER_TEMP/rx142qa.zip"
+        rm -f "$RUNNER_TEMP/rx142qa.key" "$RUNNER_TEMP/rx142qa.enc" "$RUNNER_TEMP/rx142qa-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/rx142qa.zip" | cut -d ' ' -f 1)" = 'c1ebf87e8227edbd61e3e08a8a957a955376d90d1c0e8e0f37c87f33828fd48e'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -854,6 +862,10 @@ jobs:
         PY_QA_ONLY
         cp "$RUNNER_TEMP/pt-v154/qa/widget_registration.py" tests/maestro/widget_registration.py
         python3 "$RUNNER_TEMP/pt-v154/v152-rx-inline/qa/install_native_instrumentation.py" .
+        mkdir -m 700 "$RUNNER_TEMP/rx142qa"
+        unzip -q "$RUNNER_TEMP/rx142qa.zip" -d "$RUNNER_TEMP/rx142qa"
+        python3 "$RUNNER_TEMP/rx142qa/install_rx_sequence_fixture.py" .
+        rm -rf "$RUNNER_TEMP/rx142qa" "$RUNNER_TEMP/rx142qa.zip"
         cp "$RUNNER_TEMP/pt-v157/transfer/native_transfer_v157.py" tests/maestro/native_transfer_v157.py
         rm -rf "$RUNNER_TEMP/pt-v159" "$RUNNER_TEMP/pt-v159.zip"
         bash "$RUNNER_TEMP/pt-v157/context-ci-debug.sh" . "$RUNNER_TEMP/pt-v157"
@@ -993,6 +1005,7 @@ jobs:
         adb shell settings put global animator_duration_scale 0
         run_case account-controls "$PY" "$RUNNER_TEMP/account-controls/native-account-controls.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
         run_case reviewed-bank "$PY" "$RUNNER_TEMP/native-reviewed-season.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
+        run_case rx-sequence bash -c 'adb shell am instrument -w co.pharmatop.learning.test/co.pharmatop.learning.RxInlineInstrumentation >"$RUNNER_TEMP/rx-native.txt" 2>&1; cat "$RUNNER_TEMP/rx-native.txt"; grep -F RX_SEQUENCE_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt" && grep -F RX_INLINE_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt"' || overall=1
         exit "$overall"
         QA_RUN
         chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
@@ -1076,7 +1089,7 @@ jobs:
         rm -rf "$RUNNER_TEMP/pt-v141" "$RUNNER_TEMP/pt-v141.zip" "$RUNNER_TEMP/pt-v141.key"
 
         rm -rf "$RUNNER_TEMP/pt-v142-virtual" "$RUNNER_TEMP/pt-v142-virtual.zip" "$RUNNER_TEMP/pt-v142-virtual.key"
-        rm -rf "$RUNNER_TEMP/rx142" "$RUNNER_TEMP/rx142-tests" "$RUNNER_TEMP/rx142.zip" "$RUNNER_TEMP/rx142.key" "$RUNNER_TEMP/rx142.enc" "$RUNNER_TEMP/rx142-wrapped.bin" "$RUNNER_TEMP/season-qa" "$RUNNER_TEMP/season.zip" "$RUNNER_TEMP/season.key"
+        rm -rf "$RUNNER_TEMP/rx142" "$RUNNER_TEMP/rx142-tests" "$RUNNER_TEMP/rx142.zip" "$RUNNER_TEMP/rx142.key" "$RUNNER_TEMP/rx142.enc" "$RUNNER_TEMP/rx142-wrapped.bin" "$RUNNER_TEMP/season-qa" "$RUNNER_TEMP/season.zip" "$RUNNER_TEMP/season.key" "$RUNNER_TEMP/rx142qa" "$RUNNER_TEMP/rx142qa.zip" "$RUNNER_TEMP/rx142qa.key" "$RUNNER_TEMP/rx142qa.enc" "$RUNNER_TEMP/rx142qa-wrapped.bin"
     strategy:
       fail-fast: false
       matrix:
