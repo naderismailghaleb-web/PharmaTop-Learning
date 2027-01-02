@@ -1,0 +1,165 @@
+name: Exact signed APK upgrade verification
+on:
+  push:
+    branches: [integration/android-140-exact-signed-upgrade]
+    paths: [.github/workflows/qa-exact-signed-upgrade-140.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [pixel_2, pixel_3]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: PharmaTop-137-Device-Ready-Signed-Private
+          run-id: 53214568561
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/encrypted137
+      - uses: actions/download-artifact@v4
+        with:
+          name: PharmaTop-140-Reviewed-Student-Signed-Private
+          run-id: 53222893332
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/encrypted140
+      - name: Authenticate exact original APKs
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/upgrade-private"
+          cd "$RUNNER_TEMP/upgrade-private"
+          trap 'rm -f signer.jks 137.key 140.key' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > signer.jks
+          javac -d . "$GITHUB_WORKSPACE/build-support/PrivateBuildEnvelope.java"
+          printf '%s' 'ZItEShwTEmcRo+cM6O8lGJRU5kwVnzAEZL6hPoKcCMrjfgtEc7vDA57Ynm39Y4QKBqAXJqDDGpHovSxzOsDGFValbG01aU1BEsWilPg9hqioXiNiF3YWL18XCwtzPn1Oey11VNWGabBFdwPmbdmCepi0Y4Mp8k0BeVVTDoHXyox1np+MJGD96t+OdFNI8lzU9CGSo5r0X9MrNGlRUlpoVWJoOTqjmHSxnxidZ9+ZYyEATj5liLSA3f8bVqSzf9/KO6+VkRy2TtYNN9rBvIx167l5PVSCiebEJmkDUlnIBlobfnHr+m6RyOgthvDPBEYSoZwwgEs9BeAz02kasSwJEg==' | base64 -d > 137.wrap
+          printf '%s' 'SAyvA/QvnhWDmcdKk/A77d3VgVkBHO0adfmsuvxR0RACtO43eCblrwZO1Oz6b4KZvoJSkouTYJbHjEYy+4X9JjRFyGZVsmlQmN4dOD1wKMYwTXV+MXlVuA0GXXbUENwVSblikrfA3/rXBkYG1qnH4Vn+c6ddRw1MPY06DL2qWskyL6QJg47XbG16HUCCQOhr2KnGaPDCxsLYwZckpIepYVTOVB4x9a784V+yIjBWXIJn477czZdUM5dLtaCHHfG7A+Zkgv9Cp95UupDw8VjeWpe/ToXWgK8OXA8vVPXJPihhVZlKV6qBYK8119idaJGkkgA1D+dLDLdPKuMsf/geZQ==' | base64 -d > 140.wrap
+          java PrivateBuildEnvelope unwrap signer.jks 137.wrap 137.key
+          java PrivateBuildEnvelope unwrap signer.jks 140.wrap 140.key
+          python3 -c 'from cryptography.hazmat.primitives.ciphers.aead import AESGCM' || python3 -m pip install --quiet cryptography
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,os
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          def parts(b):
+           out=[];pos=0
+           while pos<len(b):
+            tag=b[pos];i=pos+1;n=b[i];i+=1
+            if n&128:
+             k=n&127;n=int.from_bytes(b[i:i+k],'big');i+=k
+            out.append((tag,b[i:i+n]));pos=i+n
+           assert pos==len(b)
+           return out
+          for v,ch,ah in [(137,'1c41a3c71f40b8f942a1ba4291559a96fac6feeabe439aff9760c177670dc95a','64b34078929e920baa6f2b00996a0b8d6d4ab2eecd8b4043652573dc3791d062'),(140,'3b6b3f248426a1970647b72063a9d71cff2835a4ffc824e287736d5ea88e8328','3a9373561a50503b935f1325c248de69f95c18fc1c688cd3f8d3a2002ca9dfb7')]:
+           b=(Path(os.environ['RUNNER_TEMP'])/f'encrypted{v}'/'PharmaTop-Learning-v1.0.apk.cms').read_bytes()
+           assert hashlib.sha256(b).hexdigest()==ch
+           p=parts(parts(b)[0][1]);assert p[1][0]==0xa0
+           e=parts(parts(p[1][1])[0][1]);assert [x[0] for x in e]==[2,49,48,4]
+           c=parts(e[2][1]);assert [x[0] for x in c]==[6,48,128]
+           alg=parts(c[1][1]);assert alg[0][1].hex()=='60864801650304012e'
+           nonce=parts(alg[1][1])[0][1];assert len(nonce)==12 and len(e[3][1])==16
+           apk=AESGCM(Path(f'{v}.key').read_bytes()).decrypt(nonce,c[2][1]+e[3][1],None)
+           assert hashlib.sha256(apk).hexdigest()==ah
+           Path(f'{v}.apk').write_bytes(apk)
+           print(f'PASS authenticated exact signed APK {v}')
+          PY
+      - name: Verify original signer and version
+        run: |
+          set -euo pipefail
+          for v in 137 140; do
+            apk="$RUNNER_TEMP/upgrade-private/$v.apk"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | grep -F '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092'
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -F "package: name='co.pharmatop.learning' versionCode='$v' versionName='1.0'"
+          done
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          test ! -e /dev/kvm || sudo chmod a+rw /dev/kvm
+      - name: Prepare isolated upgrade test
+        run: |
+          cat > "$RUNNER_TEMP/upgrade-private/test.py" <<'PY'
+          import os,subprocess,time,hashlib,re,pathlib,shlex
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'upgrade-private'
+          pkg='co.pharmatop.learning'
+          def adb(*a,timeout=150):
+           return subprocess.check_output(['adb',*a],stderr=subprocess.STDOUT,timeout=timeout).decode(errors='replace').strip()
+          def shell(s):return adb('shell',s)
+          def version(v):
+           assert re.search(r'\bversionCode='+str(v)+r'\b',shell('dumpsys package '+pkg))
+          def foreground():
+           for _ in range(20):
+            state=shell('dumpsys activity activities')
+            if any(pkg in x for x in state.splitlines() if 'mResumedActivity' in x or 'topResumedActivity' in x):return True
+            time.sleep(2)
+           return False
+          def uid():
+           return re.search(r'\buserId=(\d+)',shell('dumpsys package '+pkg)).group(1)
+          def local_hashes():
+           p='/data/user/0/'+pkg+'/shared_prefs'
+           r=shell(f'if [ -d {p} ]; then find {p} -type f -name "*.xml" -exec sha256sum {{}} \\; 2>/dev/null; fi')
+           return {parts[1]:parts[0] for l in r.splitlines() if len(parts:=l.split(None,1))==2 and re.fullmatch(r'[0-9a-f]{64}',parts[0])}
+          def start():
+           shell('monkey -p '+pkg+' -c android.intent.category.LAUNCHER 1')
+           assert foreground(),'exact signed app failed to open'
+           time.sleep(10)
+           assert foreground(),'exact signed app lost foreground'
+          adb('wait-for-device');adb('root');adb('wait-for-device')
+          assert shell('id -u')=='0'
+          shell('cmd connectivity airplane-mode enable');shell('svc wifi disable');shell('svc data disable')
+          assert shell('settings get global airplane_mode_on')=='1'
+          assert 'Success' in adb('install',str(root/'137.apk'))
+          version(137);old_uid=uid();start();shell('am force-stop '+pkg)
+          old=local_hashes();assert old,'old exact APK did not create native preferences'
+          base='/data/user/0/'+pkg+'/files';marker=base+'/qa-synthetic-upgrade-marker'
+          shell(f'mkdir -p {base}; printf upgrade-proof-137 > {marker}; chown {old_uid}:{old_uid} {marker}; chmod 600 {marker}')
+          assert shell('cat '+marker)=='upgrade-proof-137'
+          print('PASS prior signed APK launched and persisted preferences',len(old),flush=True)
+          assert 'Success' in adb('install','-r',str(root/'140.apk'))
+          version(140);assert uid()==old_uid,'UID changed'
+          assert shell('cat '+marker)=='upgrade-proof-137','private app data lost'
+          before=local_hashes()
+          assert all(before.get(k)==v for k,v in old.items()),'old preference bytes did not survive update'
+          print('PASS signed in-place upgrade retained UID and prior preference bytes',len(old),flush=True)
+          shell('am force-stop '+pkg);adb('logcat','-c');start()
+          assert shell('cat '+marker)=='upgrade-proof-137'
+          assert set(old).issubset(local_hashes()),'native preference missing after launch'
+          logs=adb('logcat','-d','-s','AndroidRuntime:E','*:S')
+          assert not re.search(r'FATAL EXCEPTION[\s\S]{0,1200}Process: '+re.escape(pkg)+r'\b',logs)
+          print('PASS upgraded exact signed app launched offline and retained storage',flush=True)
+          shell('am force-stop '+pkg);start()
+          print('PASS second cold launch, no live student account touched',flush=True)
+          PY
+      - name: Exact signed in-place update on Android 12
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: true
+          emulator-boot-timeout: 900
+          disable-linux-hw-accel: auto
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -memory 3072 -cores 2 -feature -Vulkan
+          script: python3 "$RUNNER_TEMP/upgrade-private/test.py"
+      - name: Cleanup private runner files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/upgrade-private" "$RUNNER_TEMP/encrypted137" "$RUNNER_TEMP/encrypted140"
