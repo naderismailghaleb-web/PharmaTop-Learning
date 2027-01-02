@@ -38,9 +38,14 @@ def check_track(tid,prefix,name,attribution=False):
  syncProgress(cloudProgress,t.lessons.slice(0,j).map(l=>l.id),learningUid);
  localStorage.setItem('pt-arena-joined:'+learningUid,'yes');return {{lid:t.lessons[j].id,canonical:t.lessons[j].q[0].canonical_id,index:j}}}})()""")
  assert fixture and fixture['index']>=0,'reviewed target missing'
- click('#ptNavField')
- idx=wait(lambda:js("Array.from(document.querySelectorAll('#ptJourneyPracticeTracks .trackCard')).flatMap((x,i)=>((x.querySelector('strong')?.textContent||'').trim()==="+json.dumps(name)+")?[i+1]:[])[0]||0") or None,'practice card',30)
- sel='#ptJourneyPracticeTracks .trackCard:nth-child('+str(idx)+')'
+ # Practice cards are in the actual More > Training and Challenges Lab route,
+ # not the hidden Lab section when the Learning Journey field is visible.
+ if js("screen==='finish'") and visible('#home'):click('#home')
+ click('#ptNavMore');click('#ptMoreLab')
+ wait(lambda:visible('#lab') and js("screen==='lab'"),'physical lab route',30)
+ wait(lambda:js("!document.documentElement.hasAttribute('data-pt-native-transfer')&&!document.querySelector('.pt-route-slot-flight,.pt-farmy-flight')"),'native route settled',20)
+ idx=wait(lambda:js("Array.from(document.querySelector('#lab #ptJourneyPracticeTracks').children).flatMap((x,i)=>((x.querySelector('strong')?.textContent||'').trim()==="+json.dumps(name)+")?[i+1]:[])[0]||0") or None,'practice card',30)
+ sel='#lab #ptJourneyPracticeTracks .trackCard:nth-child('+str(idx)+')'
  # UI scroll only; user-facing click and answer still use physical ADB taps.
  js("document.querySelector("+json.dumps(sel)+").scrollIntoView({block:'center',behavior:'instant'});true");time.sleep(.3)
  click(sel)
