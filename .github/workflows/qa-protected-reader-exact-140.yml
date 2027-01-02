@@ -1,9 +1,9 @@
-name: PharmaTop 1.0 code 143 protected reader owner QA
+name: PharmaTop 1.0 code 144 offline PDF owner QA
 'on':
   workflow_dispatch: {}
   push:
     branches:
-    - integration/protected-books-143-owner
+    - integration/offline-pdf-144-owner
     paths:
     - .github/workflows/qa-protected-reader-exact-140.yml
 permissions:
@@ -223,14 +223,14 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/book143.key" "$RUNNER_TEMP/book143.enc" "$RUNNER_TEMP/book143.zip"
         rm -f "$RUNNER_TEMP/book143.key" "$RUNNER_TEMP/book143.enc" "$RUNNER_TEMP/book143-wrapped.bin"
         test "$(sha256sum "$RUNNER_TEMP/book143.zip" | cut -d ' ' -f 1)" = '1db3ef4032467eb4b0fe1c9959a32b3c994c8225d35d99f27519c0d58df75b4f'
-        base64 -d build-support/season-appearance-qa/book143qa.enc.b64 > "$RUNNER_TEMP/book143qa.enc"
-        base64 -d build-support/season-appearance-qa/book143qa-wrapped.bin.b64 > "$RUNNER_TEMP/book143qa-wrapped.bin"
-        test "$(sha256sum "$RUNNER_TEMP/book143qa.enc" | cut -d ' ' -f 1)" = '02f1f0187d3b1a2375899c4b851b132eb5dae094b442ed7b4844b73cbbb7e259'
-        test "$(sha256sum "$RUNNER_TEMP/book143qa-wrapped.bin" | cut -d ' ' -f 1)" = 'aa887c0ffcdc05d60ad98f58f21989b0dfc6d7a3e8aa2b52254489b8e218e46d'
-        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/book143qa-wrapped.bin" "$RUNNER_TEMP/book143qa.key"
-        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/book143qa.key" "$RUNNER_TEMP/book143qa.enc" "$RUNNER_TEMP/book143qa.zip"
-        rm -f "$RUNNER_TEMP/book143qa.key" "$RUNNER_TEMP/book143qa.enc" "$RUNNER_TEMP/book143qa-wrapped.bin"
-        test "$(sha256sum "$RUNNER_TEMP/book143qa.zip" | cut -d ' ' -f 1)" = '26cd1d2d7fd9fab77215ffd3fd7ad3e1ecc28a74c90959e8e53b5b32dc1cabf3'
+        base64 -d build-support/season-appearance-qa/pdf144.enc.b64 > "$RUNNER_TEMP/pdf144.enc"
+        base64 -d build-support/season-appearance-qa/pdf144-wrapped.bin.b64 > "$RUNNER_TEMP/pdf144-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/pdf144.enc" | cut -d ' ' -f 1)" = '18d4736caaa1f4161803f326c3f68bcec3bb109f8c9661ce68fb2f92c956ec19'
+        test "$(sha256sum "$RUNNER_TEMP/pdf144-wrapped.bin" | cut -d ' ' -f 1)" = 'c3b32ee248ef8e157127b8d4727db235746a7e9355f345026dcd3072fe597b3b'
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/pdf144-wrapped.bin" "$RUNNER_TEMP/pdf144.key"
+        java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pdf144.key" "$RUNNER_TEMP/pdf144.enc" "$RUNNER_TEMP/pdf144.zip"
+        rm -f "$RUNNER_TEMP/pdf144.key" "$RUNNER_TEMP/pdf144.enc" "$RUNNER_TEMP/pdf144-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/pdf144.zip" | cut -d ' ' -f 1)" = 'd063ccac2e1cffe66b1bfae7f3359df4b748577169f859d88279a3ab0bde3678'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
@@ -412,7 +412,7 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 143').replace("versionName '1.5.4'","versionName '1.0'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 144').replace("versionName '1.5.4'","versionName '1.0'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         mkdir -p "$RUNNER_TEMP/pt-v157"
@@ -601,6 +601,14 @@ jobs:
         python3 "$RUNNER_TEMP/book143/apply_book_reader_finish.py" source/PharmaTop-Learning
         rm -rf "$RUNNER_TEMP/book143" "$RUNNER_TEMP/book143.zip"
         echo BOOK_READER_PATCH_APPLIED
+    - name: Apply protected offline PDF reader and saved catalog
+      run: |
+        set -euo pipefail
+        umask 077
+        mkdir -m 700 "$RUNNER_TEMP/pdf144"
+        unzip -q "$RUNNER_TEMP/pdf144.zip" -d "$RUNNER_TEMP/pdf144"
+        python3 "$RUNNER_TEMP/pdf144/apply_offline_pdf.py" source/PharmaTop-Learning
+        echo OFFLINE_PDF_PATCH_APPLIED
     - name: Setup Android SDK
       uses: android-actions/setup-android@v4
       with:
@@ -752,7 +760,7 @@ jobs:
         "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='143' versionName='1.0'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='144' versionName='1.0'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Independently verify signed reviewed content and absence of private catalog
@@ -795,7 +803,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-143-Protected-Book-Student-Signed-Private
+        name: PharmaTop-144-Offline-PDF-Student-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
@@ -818,6 +826,7 @@ jobs:
         set -euo pipefail
         cp "$RUNNER_TEMP/pre-season-native.java" app/src/main/java/co/pharmatop/learning/PharmaAuth.java
         rm -f "$RUNNER_TEMP/pre-season-native.java"
+        python3 "$RUNNER_TEMP/pdf144/qa/patch_auth.py" .
         python3 tests/maestro/fixture.py .
         python3 - . <<'PY_FIXTURE'
         from pathlib import Path
@@ -891,10 +900,8 @@ jobs:
         unzip -q "$RUNNER_TEMP/rx142qa.zip" -d "$RUNNER_TEMP/rx142qa"
         python3 "$RUNNER_TEMP/rx142qa/install_rx_sequence_fixture.py" .
         rm -rf "$RUNNER_TEMP/rx142qa" "$RUNNER_TEMP/rx142qa.zip"
-        mkdir -m 700 "$RUNNER_TEMP/book143qa"
-        unzip -q "$RUNNER_TEMP/book143qa.zip" -d "$RUNNER_TEMP/book143qa"
-        python3 "$RUNNER_TEMP/book143qa/apply_offline_book_qa.py" .
-        rm -rf "$RUNNER_TEMP/book143qa" "$RUNNER_TEMP/book143qa.zip"
+        python3 "$RUNNER_TEMP/pdf144/qa/apply_native_qa.py" .
+        rm -rf "$RUNNER_TEMP/pdf144" "$RUNNER_TEMP/pdf144.zip"
         cp "$RUNNER_TEMP/pt-v157/transfer/native_transfer_v157.py" tests/maestro/native_transfer_v157.py
         rm -rf "$RUNNER_TEMP/pt-v159" "$RUNNER_TEMP/pt-v159.zip"
         bash "$RUNNER_TEMP/pt-v157/context-ci-debug.sh" . "$RUNNER_TEMP/pt-v157"
@@ -1034,7 +1041,7 @@ jobs:
         adb shell settings put global animator_duration_scale 0
         run_case account-controls "$PY" "$RUNNER_TEMP/account-controls/native-account-controls.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
         run_case reviewed-bank "$PY" "$RUNNER_TEMP/native-reviewed-season.py" "$RUNNER_TEMP/pt-visual" source/PharmaTop-Learning/tests/maestro/native_virtual.py || overall=1
-        run_case rx-sequence bash -c 'adb shell am instrument -w co.pharmatop.learning.test/co.pharmatop.learning.RxInlineInstrumentation >"$RUNNER_TEMP/rx-native.txt" 2>&1; cat "$RUNNER_TEMP/rx-native.txt"; grep -F RX_SEQUENCE_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt" && grep -F RX_INLINE_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt" && grep -F BOOK_READER_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt"' || overall=1
+        run_case rx-sequence bash -c 'adb shell am instrument -w co.pharmatop.learning.test/co.pharmatop.learning.RxInlineInstrumentation >"$RUNNER_TEMP/rx-native.txt" 2>&1; cat "$RUNNER_TEMP/rx-native.txt"; grep -F RX_SEQUENCE_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt" && grep -F RX_INLINE_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt" && grep -F OFFLINE_PDF_NATIVE_PASS "$RUNNER_TEMP/rx-native.txt"' || overall=1
         exit "$overall"
         QA_RUN
         chmod +x "$RUNNER_TEMP/pt-new-qa.sh"
@@ -1101,7 +1108,7 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-143-Protected-Book-Fixture-Visual-${{ matrix.profile }}
+        name: PharmaTop-144-Offline-PDF-Fixture-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
