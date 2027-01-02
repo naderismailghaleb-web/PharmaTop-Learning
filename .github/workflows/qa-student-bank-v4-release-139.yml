@@ -1,4 +1,4 @@
-name: PharmaTop 1.0 code 139 reviewed bank signed private QA
+name: PharmaTop 1.0 code 140 reviewed bank signed final QA
 'on':
   workflow_dispatch: {}
   push:
@@ -363,7 +363,7 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 139').replace("versionName '1.5.4'","versionName '1.0'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 140').replace("versionName '1.5.4'","versionName '1.0'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         mkdir -p "$RUNNER_TEMP/pt-v157"
@@ -463,6 +463,13 @@ jobs:
         mkdir -m 700 "$RUNNER_TEMP/student-overlay-v4"
         unzip -q "$RUNNER_TEMP/student-overlay-v4.zip" -d "$RUNNER_TEMP/student-overlay-v4"
         python3 "$RUNNER_TEMP/student-overlay-v4/apply_overlay.py" --assets source/PharmaTop-Learning/app/src/main/assets --overlay "$RUNNER_TEMP/student-overlay-v4"
+        echo 'a317d7e3107d30a617c3c96cd57922d6a35c665a5e9be69d7a30fba36c81a23a  build-support/student-overlay-v4-final/loader_priority_patch.py' | sha256sum -c -
+        echo '90748f27a7f6eda748b91a5275609ca5496206e2170d91eb4fd00c62c0e3cd33  build-support/student-overlay-v4-final/lab_ready_refresh_patch.py' | sha256sum -c -
+        python3 build-support/student-overlay-v4-final/loader_priority_patch.py source/PharmaTop-Learning/app/src/main/assets/pt-hub/reviewed-bank-v1.js
+        python3 build-support/student-overlay-v4-final/lab_ready_refresh_patch.py source/PharmaTop-Learning/app/src/main/assets
+        node --check source/PharmaTop-Learning/app/src/main/assets/pt-hub/reviewed-bank-v1.js
+        node --check source/PharmaTop-Learning/app/src/main/assets/app.js
+        node --check source/PharmaTop-Learning/app/src/main/assets/pt-hub/journey-units-v150.js
         test ! -e source/PharmaTop-Learning/app/src/main/assets/pt-hub/draft-catalog
         test ! -e source/PharmaTop-Learning/app/src/main/assets/pt-hub/bank-review-data.js
         cp "$RUNNER_TEMP/student-overlay-v4/deferred-manifest.json" "$RUNNER_TEMP/reviewed-v4-manifest.json"
@@ -621,7 +628,7 @@ jobs:
         "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
         python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
         grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
-        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='139' versionName='1.0'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='140' versionName='1.0'"
         "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
       if: matrix.profile == 'pixel_2'
     - name: Independently verify signed reviewed content and absence of private catalog
@@ -641,6 +648,9 @@ jobs:
             p='assets/'+c['file']
             assert p in names and hashlib.sha256(z.read(p)).hexdigest()==c['sha256'],p
         assert 'assets/pt-hub/reviewed-bank-v1.js' in names
+        assert hashlib.sha256(z.read('assets/pt-hub/reviewed-bank-v1.js')).hexdigest()=='0dffd213979729332cd2b8a722c376f975dd0793d77d7e74d0e981b40d3c055f'
+        assert hashlib.sha256(z.read('assets/app.js')).hexdigest()=='c5449bab6d648aab42b347646fe4d39cb1d5def145f2439ef6da95862351f1a0'
+        assert hashlib.sha256(z.read('assets/pt-hub/journey-units-v150.js')).hexdigest()=='a1be742f9a927a837f5e78918ecde32f207866854f0077eedf0f6ba4c9bbfa44'
         assert 'Courtesy of the U.S. National Library of Medicine' in z.read('assets/challenge-hub-v098.js').decode()
         assert 'if(!true)return;' in z.read('assets/pt-hub/device-management-v1.js').decode()
         print('SIGNED_REVIEWED_CONTENT_EXACT_PASS',m['total'],len(m['chunks']))
@@ -661,7 +671,7 @@ jobs:
       if: matrix.profile == 'pixel_2'
       uses: actions/upload-artifact@v6
       with:
-        name: PharmaTop-139-Reviewed-Student-Signed-Private
+        name: PharmaTop-140-Reviewed-Student-Signed-Private
         path: protected-output/
         if-no-files-found: error
         retention-days: 1
