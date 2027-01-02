@@ -1,8 +1,9 @@
-name: Seasonal appearance exact student QA
+name: PharmaTop 1.0 code 141 seasonal signed owner QA
 'on':
+  workflow_dispatch: {}
   push:
     branches:
-    - qa/seasonal-appearance-141-20270102
+    - integration/appearance-reader-141-owner
     paths:
     - .github/workflows/qa-protected-reader-exact-140.yml
 permissions:
@@ -28,10 +29,7 @@ jobs:
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
-        exec 3>&1
-        exec >/dev/null 2>&1
-        set -Eeuo pipefail
-        trap 'echo "Private preparation failed at command line ${LINENO}; no source or key output" >&3' ERR
+        set -euo pipefail
         umask 077
         KEYSTORE="$RUNNER_TEMP/private-envelope.jks"
         trap 'rm -f "$KEYSTORE"' EXIT
@@ -184,7 +182,6 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/student-overlay-v4.key" "$RUNNER_TEMP/student-overlay-v4.enc" "$RUNNER_TEMP/student-overlay-v4.zip"
         rm -f "$RUNNER_TEMP/student-overlay-v4.key" "$RUNNER_TEMP/student-overlay-v4.enc"
         test "$(sha256sum "$RUNNER_TEMP/student-overlay-v4.zip" | cut -d ' ' -f 1)" = '5ad636c8df758fbb5692b791e2c0e95eed700734d629271ebec35c637f9ab3c9'
-        echo EXACT_ENCRYPTED_BASELINE_VERIFIED >&3
         test "$(sha256sum build-support/protected-reader-qa/reader.enc | cut -d ' ' -f 1)" = 'c17d3f983e41e3ae1feb455172a6bd3808fc6bc4b0a739b3c2c82c4c015a5663'
         test "$(sha256sum build-support/protected-reader-qa/reader-key-wrapped.bin | cut -d ' ' -f 1)" = 'ec91ee2337d8bbfbb7aa3bb4492ced9a4f62e2e41f13dd45382d8de785b42e0e'
         echo READER_ENCRYPTED_BLOB_HASHES_VERIFIED >&3
@@ -204,7 +201,6 @@ jobs:
         test "$(sha256sum "$RUNNER_TEMP/season.zip" | cut -d ' ' -f 1)" = '8fd73f04d409e92274a88f3d96b848c1ebba66816caf9e1a94f4e8ea898f2318'
     - name: Extract Android project
       run: |
-        exec >/dev/null 2>&1
         unzip -q PharmaTop_Learning_Source.zip -d source
         test -f source/PharmaTop-Learning/settings.gradle
         test "$(git hash-object PharmaTop_Learning_Source.zip)" = '5b21d93b30d839b357482621de75f6a808b6f8dd'
@@ -240,7 +236,6 @@ jobs:
         rm -f "$RUNNER_TEMP/pt-v140.zip"
     - name: Apply protected account and XP candidate to exact source
       run: |
-        exec >/dev/null 2>&1
         set -euo pipefail
         umask 077
         mkdir -p "$RUNNER_TEMP/pt-account-xp"
@@ -385,7 +380,7 @@ jobs:
             assert hashlib.sha256((a/n).read_bytes()).hexdigest()==h, ('unchanged v154 scope differs',n)
         gp=root/'app/build.gradle';s=gp.read_text()
         assert s.count('versionCode 124')==1 and s.count("versionName '1.5.4'")==1
-        gp.write_text(s.replace('versionCode 124','versionCode 140').replace("versionName '1.5.4'","versionName '1.0'"))
+        gp.write_text(s.replace('versionCode 124','versionCode 141').replace("versionName '1.5.4'","versionName '1.0'"))
         PY_V156
         rm -rf "$RUNNER_TEMP/pt-v156" "$RUNNER_TEMP/pt-v156.zip" "$RUNNER_TEMP/pt-v154-sync-baseline"
         mkdir -p "$RUNNER_TEMP/pt-v157"
@@ -480,7 +475,6 @@ jobs:
 
     - name: Apply frozen reviewed bank, defer local loader and remove private catalog
       run: |
-        exec >/dev/null 2>&1
         set -euo pipefail
         umask 077
         mkdir -m 700 "$RUNNER_TEMP/student-overlay-v4"
@@ -500,7 +494,6 @@ jobs:
     - name: Check new account and XP rules plus unrelated regression
       working-directory: source/PharmaTop-Learning
       run: |
-        exec >/dev/null 2>&1
         set -euo pipefail
         node --check app/src/main/assets/account.js
         node --check app/src/main/assets/offline.js
@@ -563,22 +556,201 @@ jobs:
       uses: gradle/actions/setup-gradle@v5
       with:
         gradle-version: '8.13'
-        cache-disabled: true
-    - name: Compile exact candidate debug only; no publication
+    - name: Compile both native account controls with OFF gate; no signing
       working-directory: source/PharmaTop-Learning
       run: |
-        exec >"$RUNNER_TEMP/reader-compile.log" 2>&1
         set -euo pipefail
-        gradle --no-daemon --no-build-cache :app:assembleDebug
+        gradle --no-daemon :app:assembleDebug
         test -s app/build/outputs/apk/debug/app-debug.apk
         echo ACCOUNT_CONTROLS_OFF_NATIVE_COMPILE_PASS
+    - name: Prepare release security assets
+      if: matrix.profile == 'pixel_2'
+      working-directory: source/PharmaTop-Learning
+      run: |
+        set -euo pipefail
+        python3 tests/security/test_rx_release.py
+        python3 tests/security/prepare_rx_release.py app/src/main/assets --apply
+        node tests/v079-security-ui.test.cjs
+    - name: Scan source for leaked secrets (Gitleaks pinned and redacted)
+      run: |
+        set -euo pipefail
+        umask 077
+        mkdir -p "$RUNNER_TEMP/pt-security"
+        curl -fsSL --retry 2 --max-time 90 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/pt-security/gitleaks.tgz"
+        cd "$RUNNER_TEMP/pt-security"
+        echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz' | sha256sum -c -
+        tar -xzf gitleaks.tgz gitleaks
+        set +e
+        ./gitleaks dir "$GITHUB_WORKSPACE/source/PharmaTop-Learning" --redact=100 --no-banner --max-target-megabytes=25 --report-format=json --report-path=redacted.json > scanner.log 2>&1
+        rc=$?
+        set -e
+        test "$rc" -eq 0 || test "$rc" -eq 1
+        test -f redacted.json
+        python3 - <<'PY_SCAN'
+        import json, pathlib, hashlib
+        findings=json.load(open('redacted.json'))
+        kept=[]
+        root=pathlib.Path(__import__('os').environ['GITHUB_WORKSPACE'])/'source/PharmaTop-Learning'
+        catalog=(root/'app/src/main/assets/pt-hub/draft-catalog').resolve()
+        for finding in findings:
+            path=pathlib.Path(finding.get('File',''))
+            if not path.is_absolute():path=root/path
+            path=path.resolve()
+            # Exact isolated educational false positive: one generic-api-key match on the
+            # verified MeSH D050761 option text. Preserve all scan coverage.
+            reviewed=(root/'app/src/main/assets/pt-hub/reviewed-bank-chunks/c054.js').resolve()
+            if (finding.get('RuleID')=='generic-api-key'
+                and finding.get('Match')=='Secretory Proteins","REDACTED '
+                and finding.get('StartLine')==1 and finding.get('EndLine')==1
+                and finding.get('StartColumn')==615 and finding.get('EndColumn')==650
+                and path.name=='c054.js' and path.parent.name=='reviewed-bank-chunks'
+                and (path==reviewed or path.is_relative_to((root/'app/build').resolve()))
+                and path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest()=='76975ed914af6435f16f0ee471cde2d618fa363f63793e0ebc96fc2d7c891546'):
+                chunk=path.read_text()
+                dataset=json.loads(chunk[chunk.index('{'):chunk.rfind('}')+1])
+                rows=[q for ls in dataset.values() for l in ls for q in l['q'] if q.get('canonical_id')=='pt-mesh2027-advanced-expansion-D050761']
+                assert len(rows)==1
+                row=rows[0]
+                assert hashlib.sha256(json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()=='ca24d929d73ef674e274983ad70b76620cea37d9089e190a2c4dcbe8708e57a0'
+                assert row['options'][2:] == ['Seminal Vesicle Secretory Proteins','Interleukin-10 Receptor alpha Subunit']
+                print('Verified exact reviewed MeSH terminology false positive D050761')
+                continue
+            # Narrow approved educational false-positive: one exact MeSH row and one rule only.
+            if path.name=='t00-056.js' and path.parent.name=='draft-catalog' and (path.parent==catalog or (path.is_relative_to((root/'app/build').resolve()) and path.is_file() and hashlib.sha256(path.read_bytes()).digest()==hashlib.sha256((catalog/path.name).read_bytes()).digest())) and finding.get('RuleID')=='generic-api-key' and (finding.get('StartLine'),finding.get('StartColumn'),finding.get('EndColumn'))==(137,772,807):
+                try:
+                    line=path.read_text().splitlines()[finding['StartLine']-1].rstrip(',')
+                    row=json.loads(line)
+                    digest=hashlib.sha256(json.dumps(row,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+                    if row.get('canonical_id')=='pt-mesh2027-advanced-expansion-D050761' and digest=='a203b0f0644d605e15c7c2e9b9b1ce609adb471e8bd1d484e1649c75164925c6':
+                        assert row['options'][2]=='Seminal Vesicle Secretory Proteins' and row['options'][3]=='Interleukin-10 Receptor alpha Subunit'
+                        print('Verified MeSH-only false positive: D050761 generic-api-key')
+                        continue
+                except (ValueError,IndexError,KeyError,OSError):pass
+            kept.append(finding)
+        pathlib.Path('redacted.json').write_text(json.dumps(kept))
+        for finding in kept:
+            path=pathlib.Path(finding.get('File',''))
+            if 'draft-catalog' in str(path):
+                print('DRAFT_CATALOG_SCAN_FINDING',finding.get('RuleID'),str(path),finding.get('StartLine'),finding.get('StartColumn'),finding.get('EndColumn'))
+        PY_SCAN
+        python3 "$GITHUB_WORKSPACE/source/PharmaTop-Learning/tests/security/classify_gitleaks.py" "$GITHUB_WORKSPACE/source/PharmaTop-Learning" redacted.json
+        rm -f redacted.json scanner.log
+      if: matrix.profile == 'pixel_2'
+    - name: Enable compiled device support for signed owner candidate only
+      if: matrix.profile == 'pixel_2'
+      working-directory: source/PharmaTop-Learning
+      run: |
+        set -euo pipefail
+        python3 - <<'PY_DEVICE_RELEASE'
+        from pathlib import Path
+        j=Path('app/src/main/java/co/pharmatop/learning')
+        a=Path('app/src/main/assets/pt-hub')
+        p=j/'DeviceControlConfig.java'
+        s=p.read_text();assert s.count('ENABLED=false')==1;p.write_text(s.replace('ENABLED=false','ENABLED=true',1))
+        p=a/'device-management-v1.js'
+        s=p.read_text();assert s.count('if(!false)return;')==1;p.write_text(s.replace('if(!false)return;','if(!true)return;',1))
+        assert 'ENABLED=false' in (j/'DeletionControlConfig.java').read_text()
+        assert 'if(!false)return;' in (a/'account-deletion-v1.js').read_text()
+        PY_DEVICE_RELEASE
+    - name: Build Release APK
+      working-directory: source/PharmaTop-Learning
+      run: gradle --no-daemon :app:assembleRelease
+      if: matrix.profile == 'pixel_2'
+    - name: Sign Release APK
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      run: |
+        set -euo pipefail
+        umask 077
+
+        KEYSTORE="$RUNNER_TEMP/PharmaTop-Learning.jks"
+        trap 'rm -f "$KEYSTORE"' EXIT
+
+        printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+
+        TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+        APK="source/PharmaTop-Learning/app/build/outputs/apk/release/app-release-unsigned.apk"
+
+        "$TOOLS/zipalign" -P 16 -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+
+        "$TOOLS/apksigner" sign \
+          --ks "$KEYSTORE" \
+          --ks-key-alias "$KEY_ALIAS" \
+          --ks-pass env:KEYSTORE_PASSWORD \
+          --key-pass env:KEY_PASSWORD \
+          --out PharmaTop-Learning.apk \
+          "$RUNNER_TEMP/aligned.apk"
+
+        "$TOOLS/apksigner" verify --verbose --print-certs PharmaTop-Learning.apk | tee "$RUNNER_TEMP/signer.txt"
+        python3 source/PharmaTop-Learning/tests/security/check_rx_apk.py PharmaTop-Learning.apk
+        grep -Fq '30fabdd81182288a9d35c2cfe217c651cd8480e61b0100162acd6c03e9374092' "$RUNNER_TEMP/signer.txt"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -F "package: name='co.pharmatop.learning' versionCode='141' versionName='1.0'"
+        "$TOOLS/aapt" dump badging PharmaTop-Learning.apk | grep -Fx "application-label:'PharmaTop'"
+      if: matrix.profile == 'pixel_2'
+    - name: Independently verify signed reviewed content and absence of private catalog
+      if: matrix.profile == 'pixel_2'
+      run: |
+        set -euo pipefail
+        python3 - <<'PY_SIGNED_BANK'
+        import zipfile,os,json,hashlib
+        from pathlib import Path
+        m=json.loads((Path(os.environ['RUNNER_TEMP'])/'reviewed-v4-manifest.json').read_text())
+        z=zipfile.ZipFile('PharmaTop-Learning.apk')
+        names=set(z.namelist())
+        assert z.testzip() is None
+        assert not any('draft-catalog/' in n or n=='assets/pt-hub/bank-review-data.js' for n in names)
+        assert m['total']==33452 and len(m['chunks'])==202
+        for c in m['chunks']:
+            p='assets/'+c['file']
+            assert p in names and hashlib.sha256(z.read(p)).hexdigest()==c['sha256'],p
+        assert 'assets/pt-hub/reviewed-bank-v1.js' in names
+        assert hashlib.sha256(z.read('assets/pt-hub/reviewed-bank-v1.js')).hexdigest()=='0dffd213979729332cd2b8a722c376f975dd0793d77d7e74d0e981b40d3c055f'
+        assert hashlib.sha256(z.read('assets/app.js')).hexdigest()=='c5449bab6d648aab42b347646fe4d39cb1d5def145f2439ef6da95862351f1a0'
+        assert hashlib.sha256(z.read('assets/pt-hub/journey-units-v150.js')).hexdigest()=='a1be742f9a927a837f5e78918ecde32f207866854f0077eedf0f6ba4c9bbfa44'
+        assert 'Courtesy of the U.S. National Library of Medicine' in z.read('assets/challenge-hub-v098.js').decode()
+        assert 'if(!true)return;' in z.read('assets/pt-hub/device-management-v1.js').decode()
+        print('SIGNED_REVIEWED_CONTENT_EXACT_PASS',m['total'],len(m['chunks']))
+        PY_SIGNED_BANK
+    - name: Encrypt verified signed candidate for owner
+      if: matrix.profile == 'pixel_2'
+      run: |
+        set -euo pipefail
+        umask 077
+        mkdir -p protected-output
+        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
+        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVOVENDQXAyZ0F3SUJBZ0lVUGNPZk9FN29HUXRWYVdFQ3Nsa2ZWeUg2UGNFd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0tqRW9NQ1lHQTFVRUF3d2ZVR2hoY20xaFZHOXdJR2x1ZEdWeWJtRnNJREV6TUNCa1pXeHBkbVZ5ZVRBZQpGdzB5TnpBeE1ERXdPVEUzTWpGYUZ3MHlOekF4TURZd09URTNNakZhTUNveEtEQW1CZ05WQkFNTUgxQm9ZWEp0CllWUnZjQ0JwYm5SbGNtNWhiQ0F4TXpBZ1pHVnNhWFpsY25rd2dnR2lNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUIKandBd2dnR0tBb0lCZ1FEcGJ1bGRTSGUwdisrZm5tYXh3cWR2dVczTFI1RlNVUlNQd24vV05vN1Z3QjU3Tm9INgp2YmRTMTBrUWRlUGcydGNZQXBGdTdKNGF1VWV4WS9OSlJFL2dTWXE2a1FWS0FIL3dhNURWNjIzZUlLWUFUYW1lCnQ0bFJhUGZaeGJ3ZTV0QUZqcWRLMEtaeDlGL3F4VStGK3pIb3dFY3BHREIvSDU1NXB3TEpRWjRVZmR6bU1YdlYKdTRtaUtUK01iTWs5NllrZU5nTW1XY1AwZis2VTUwbmROeW9HcmlwMHlQMTF2RndsQnQzbDQwY2ova0hDVjcyRApWRk9BLzlRY3BQNlNkRUhGNlA2VlpNanVPNGlLYlVWWk84UWRtM2pWL1ExWThWeWFLa0ZCYThrdjNSUmtOTU44CjMwelh2QytRbGdqV2RLRmFWdEVHOTBtYmMyVW9pdGhwSGFndmdOUXVra0pVQjUvcVQzbmxsdlVkNlBQYUdIblgKa3pkZDNSa1hOMGNFWExhUXA2SzJtV2U5SGZvZEo5QzYyNU5LRVl4SEx4bDdScTM4dFBxUkFaS014T3plcGw3UwpDWmI5cjFackNVUnJIVmlPaE4xM01Idm9uYjFwUDY2dWk2NDBNeUp6WmdnVUNEODNVUjF5eFNGQ1RDUW5rZjg1CkxPNDk3cUtheGFjMkVWRUNBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIKMWQ2ck1COEdBMVVkSXdRWU1CYUFGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIxZDZyTUE4R0ExVWRFd0VCL3dRRgpNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFHclgzbitKYnhHSm91bVFYazc5NlUyVU5yVFJlTDh1Cm1ETFFYcmlrZWJWV1VuVkFpSklHcS9VbEJlaG9IR3ljcitVMTJJUmd4T1ljbGVWYzcwS29kbDh4ZlF1Q3hkangKNWc1elEzdFQ0WndOSi9OSzArUW44T1hzUFUvU2owRnhrWlpCVEtnbkZrcVhyYnFXejNFYTVWaHBqNXJSZ0JnVwp6NlBHY0YyU3ZpRlY5cng5MWg0TmQzQ2JUVGVhUi95RjYrU2lWTFE2YmpRMmRNcHU2N2tlOEJuTzI5L0luUTA0Ck8wUlJrcEQvU2xZWVpDaXN5Zy9qSXdVdTRFODdzWmRDejh6Zlp6WFBoaEcyUGNJNFhIYXc1TXFIWWduelhmNE8KVG8zQnJjU1ViZk56RTk5TVU1U3A2d1lJaXJKdHJkZU96SXRIdlc5K3dKL2hUSk1MTENYRXp5WEhDQUtteks0dwp2ZXJleVFLUXNUZitnZzg2UVFCQUZRV0ZlWVVZSjgyL2xKR3ZRWTdRM3VFL09VUXRSMjl2WnNLanEram9pZzN2CkpQN0xDU25DRmwrMTc4RzJ3NDlrcDFiUjZraE9XbEtXdDdtdFA0MnAzeGxCSlZjQ1JaUHNwVFBoZDRlMjZrTDQKZ1BXZk83WVB2R2hTMWtydUlldEtlci92cjNyc0hCNzhHZz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/nav-130-delivery.crt.pem"
+        openssl cms -encrypt -aes-256-gcm -binary -in PharmaTop-Learning.apk -outform DER -out protected-output/PharmaTop-Learning-v1.0.apk.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/nav-130-delivery.crt.pem"
+        test -s protected-output/PharmaTop-Learning-v1.0.apk.cms
+        sha256sum PharmaTop-Learning.apk | cut -d ' ' -f 1 > protected-output/apk-sha256.txt
+        rm -f "$RUNNER_TEMP/aligned.apk"
+    - name: Upload encrypted private signed APK candidate
+      if: matrix.profile == 'pixel_2'
+      uses: actions/upload-artifact@v6
+      with:
+        name: PharmaTop-141-Seasonal-Student-Signed-Private
+        path: protected-output/
+        if-no-files-found: error
+        retention-days: 1
+
+    - name: Restore OFF flags before network-disabled native fixture
+      if: matrix.profile == 'pixel_2'
+      working-directory: source/PharmaTop-Learning
+      run: |
+        set -euo pipefail
+        python3 - <<'PY_DEVICE_FIXTURE'
+        from pathlib import Path
+        p=Path('app/src/main/java/co/pharmatop/learning/DeviceControlConfig.java')
+        s=p.read_text();assert s.count('ENABLED=true')==1;p.write_text(s.replace('ENABLED=true','ENABLED=false',1))
+        p=Path('app/src/main/assets/pt-hub/device-management-v1.js')
+        s=p.read_text();assert s.count('if(!true)return;')==1;p.write_text(s.replace('if(!true)return;','if(!false)return;',1))
+        PY_DEVICE_FIXTURE
     - name: Prepare network-disabled synthetic account fixture
       working-directory: source/PharmaTop-Learning
       run: |
         set -euo pipefail
-        umask 077
-        exec >"$RUNNER_TEMP/reader-fixture.log" 2>&1
-        # Production candidate already compiled. Restore original native entry only for existing offline test instrumentation; keep all cosmetic assets.
         cp "$RUNNER_TEMP/pre-season-native.java" app/src/main/java/co/pharmatop/learning/PharmaAuth.java
         rm -f "$RUNNER_TEMP/pre-season-native.java"
         python3 tests/maestro/fixture.py .
@@ -709,15 +881,11 @@ jobs:
         python3 "$GITHUB_WORKSPACE/build-support/private-bank-135/native-supplemental-canonical.py" tests/maestro/native_virtual.py
         python3 "$RUNNER_TEMP/account-controls/fixture-controls.py" .
         node --check app/src/main/assets/account.js
-        gradle --no-daemon --no-build-cache :app:assembleDebug :app:assembleDebugAndroidTest
+        gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
         test -s app/build/outputs/apk/debug/app-debug.apk
         test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
         gradle --stop || true
         free -m
-    - name: Free disposable emulator space
-      run: |
-        for d in /usr/share/dotnet /opt/ghc; do if test -d "$d"; then sudo rm -rf "$d"; fi; done
-        df -h .
     - name: Enable Linux KVM
       run: |
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -765,7 +933,7 @@ jobs:
             dir="$RUNNER_TEMP/pt-visual/$label-$attempt";mkdir -p "$dir"
             log="$dir/output.txt"
             set +e
-            "$@" 2>&1 | tee "$log" >/dev/null
+            "$@" 2>&1 | tee "$log"
             rc=${PIPESTATUS[0]}
             set -e
             adb logcat -d -s PTAudioTest:I SoundPool:W AndroidRuntime:E > "$dir/native-audio-log.txt" || true
@@ -814,13 +982,13 @@ jobs:
       env:
         MAESTRO_CLI_NO_ANALYTICS: 'true'
         JAVA_TOOL_OPTIONS: -Xmx768m
-        PT_QA_SPEC: '720x1600:280'
-        PT_QA_PROFILE: pixel_2
+        PT_QA_SPEC: ${{ matrix.spec }}
+        PT_QA_PROFILE: ${{ matrix.profile }}
       with:
-        api-level: 31
+        api-level: ${{ matrix.api }}
         target: google_apis
         arch: x86_64
-        profile: pixel_2
+        profile: ${{ matrix.profile }}
         disable-animations: true
         emulator-boot-timeout: 900
         disable-linux-hw-accel: auto
@@ -844,31 +1012,31 @@ jobs:
       if: always()
       uses: actions/upload-artifact@v6
       with:
-        name: Seasonal-Appearance-141-native-regression-encrypted
+        name: PharmaTop-141-Seasonal-Fixture-Visual-${{ matrix.profile }}
         path: protected-visual/visual.cms
         if-no-files-found: ignore
         retention-days: 1
-    - name: Encrypt private patch and compile diagnostics
+    - name: Clean private intermediate files
       if: always()
-      run: |
-        set -euo pipefail
-        umask 077
-        mkdir -p protected-reader-output
-        touch "$RUNNER_TEMP/reader-patch.log" "$RUNNER_TEMP/reader-compile.log" "$RUNNER_TEMP/reader-fixture.log"
-        tar -czf "$RUNNER_TEMP/reader-diagnostics.tar.gz" -C "$RUNNER_TEMP" reader-patch.log reader-compile.log reader-fixture.log
-        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVQekNDQXFlZ0F3SUJBZ0lVQTgxY0Z2bnh3ckhpMGpaU2ZucUZDUlVnYzlRd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0x6RXRNQ3NHQTFVRUF3d2tVR2hoY20xaFZHOXdJRUZ1WkhKdmFXUWdZMkZ1Wkdsa1lYUmxJSEpsWTI5MgpaWEo1TUI0WERUSTJNVEl6TURJd01EZzBPRm9YRFRJM01ERXdNakl3TURnME9Gb3dMekV0TUNzR0ExVUVBd3drClVHaGhjbTFoVkc5d0lFRnVaSEp2YVdRZ1kyRnVaR2xrWVhSbElISmxZMjkyWlhKNU1JSUJvakFOQmdrcWhraUcKOXcwQkFRRUZBQU9DQVk4QU1JSUJpZ0tDQVlFQW9Wek9Md2FGaEptQjNzRGVkaCtpRlRJWUxRUHJIaGI4RXptOQplU09FVzZOeGVVbGlBYzQwSGtDajdGQzdPbUZNd1AvaDJHVWdDcndQd2hTVW52Wi96bW45ME5oc1V3b0xzQ3crCi8wSVNrVnd0c0JsZXpWZjNqNWxMMUh1ZWZxY1YyM2lnanRpeTJNekMycDVqQTJTd1RRZmQ2RjRNU1VIWlZNN1MKWGJXcW50bzFmcm16V1pxNnBKeVN2aDhpN2c0T1FqWHBReERBNzBsMjhqaGdaSHBac1A3Z2lCNm1nT1dKdVBUOAplMGkzUmNrUGZRSHpKQ3cvVko2ajl2ODEvR2dGb3EzZDIxS0wyeWJNd21CdDF1dFAzeERjRkRiTGxmUXZLMjRiCmF0bkdzK3FhaGwyUGFRcXpMLzZpOHVtT2x2cVUrWVV1TnlEdE8rWENRMmRXVGhHeVV4Y3N0SjR0eVBZTmdwR2sKQ0l1Mkc3YUlPNzk3M1JpQkRSbno0bFp2Y09NUndKVldqbjkyN29Da2NKb2VMeEN2UEtybUpCU3hsUWNEMkhHKwppMmF3OEN5SEpPOTNSMStIWE52c2J1RkVCMXZxYTI1OHg5TGJ2OGdObFpna1dvUFNFS0hTVjJHUE04MWQ3eXZwCjlrRDdZbUlaKzN1elM2Mm9XTll6MytxVUFWdkJBZ01CQUFHalV6QlJNQjBHQTFVZERnUVdCQlQ5TXhzcklmeGUKNmRRQjhtUVR3MEJ6dTRKNEl6QWZCZ05WSFNNRUdEQVdnQlQ5TXhzcklmeGU2ZFFCOG1RVHcwQnp1NEo0SXpBUApCZ05WSFJNQkFmOEVCVEFEQVFIL01BMEdDU3FHU0liM0RRRUJDd1VBQTRJQmdRQ1ZSM3dKMTJLZzhpSGY2dVBoCjFQdXVBbFQvQlI1REJqMXFuZkkxaitQMnpJK3Y4Yi8wT1lxT0ZuTEJiV0xHNnp5dG9CekYwYW4wL0RvRDZjbEYKTlRuMThrV1I2enAwMXdNUERLeWcrbFpqb2g1TlMzdEtXTUtJMTV3TGlQOGMwTVMvVW5vQ2VrSkIyTXBDMWJlUQpVaFVnL0JPQVVXZXpraWQrOHB3c0w0QUh6cGV2ZnpkQUlVelZzeE9wUStkN0Z4OFJhaldNWkNWc1FNREhIYzcrCk5JRE9DU290Nk5BTXV1ak9iNFdTY2hGZkJVOGVlUXVpZFlsZU1NTlU5QWh3R0xpVnZ0MGV0WTh4RVV1cW11ZGEKUWVVcExpdDNycElKY3BZVmJ6SUljdGltM1Z1dWEvMEl2SVcxbVJQQm9PKzZRYmE1VndQYk5sUUhDRC9ydjdoVApmeldpUW9ydFQ1UmNMa3pvQ1UwNSs4Q3dCQTdOdC85NEtXMDQyM0krb3RkZUttb3RGUlhmeUhTbmZDdzI2T0JUCnU3cXhRT3k4a3hWUDFhNTdSRFFDWW11V000NkpWbjkvZHUwTTVUVFhKVkRBL1RLYk8wbWg3UjltOWRaK2w0aDIKMEJjdldDU0ppNlhwQ1p2eHdiT0swa3A5ZWliUGlKRE5CSXFGeTZYU2N2N201T0k9Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/pt-release-recipient.crt.pem"
-        printf '%s' 'LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUVOVENDQXAyZ0F3SUJBZ0lVUGNPZk9FN29HUXRWYVdFQ3Nsa2ZWeUg2UGNFd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0tqRW9NQ1lHQTFVRUF3d2ZVR2hoY20xaFZHOXdJR2x1ZEdWeWJtRnNJREV6TUNCa1pXeHBkbVZ5ZVRBZQpGdzB5TnpBeE1ERXdPVEUzTWpGYUZ3MHlOekF4TURZd09URTNNakZhTUNveEtEQW1CZ05WQkFNTUgxQm9ZWEp0CllWUnZjQ0JwYm5SbGNtNWhiQ0F4TXpBZ1pHVnNhWFpsY25rd2dnR2lNQTBHQ1NxR1NJYjNEUUVCQVFVQUE0SUIKandBd2dnR0tBb0lCZ1FEcGJ1bGRTSGUwdisrZm5tYXh3cWR2dVczTFI1RlNVUlNQd24vV05vN1Z3QjU3Tm9INgp2YmRTMTBrUWRlUGcydGNZQXBGdTdKNGF1VWV4WS9OSlJFL2dTWXE2a1FWS0FIL3dhNURWNjIzZUlLWUFUYW1lCnQ0bFJhUGZaeGJ3ZTV0QUZqcWRLMEtaeDlGL3F4VStGK3pIb3dFY3BHREIvSDU1NXB3TEpRWjRVZmR6bU1YdlYKdTRtaUtUK01iTWs5NllrZU5nTW1XY1AwZis2VTUwbmROeW9HcmlwMHlQMTF2RndsQnQzbDQwY2ova0hDVjcyRApWRk9BLzlRY3BQNlNkRUhGNlA2VlpNanVPNGlLYlVWWk84UWRtM2pWL1ExWThWeWFLa0ZCYThrdjNSUmtOTU44CjMwelh2QytRbGdqV2RLRmFWdEVHOTBtYmMyVW9pdGhwSGFndmdOUXVra0pVQjUvcVQzbmxsdlVkNlBQYUdIblgKa3pkZDNSa1hOMGNFWExhUXA2SzJtV2U5SGZvZEo5QzYyNU5LRVl4SEx4bDdScTM4dFBxUkFaS014T3plcGw3UwpDWmI5cjFackNVUnJIVmlPaE4xM01Idm9uYjFwUDY2dWk2NDBNeUp6WmdnVUNEODNVUjF5eFNGQ1RDUW5rZjg1CkxPNDk3cUtheGFjMkVWRUNBd0VBQWFOVE1GRXdIUVlEVlIwT0JCWUVGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIKMWQ2ck1COEdBMVVkSXdRWU1CYUFGSkxwVjMzQVhoVGhEekZVZXUvbndNcHIxZDZyTUE4R0ExVWRFd0VCL3dRRgpNQU1CQWY4d0RRWUpLb1pJaHZjTkFRRUxCUUFEZ2dHQkFHclgzbitKYnhHSm91bVFYazc5NlUyVU5yVFJlTDh1Cm1ETFFYcmlrZWJWV1VuVkFpSklHcS9VbEJlaG9IR3ljcitVMTJJUmd4T1ljbGVWYzcwS29kbDh4ZlF1Q3hkangKNWc1elEzdFQ0WndOSi9OSzArUW44T1hzUFUvU2owRnhrWlpCVEtnbkZrcVhyYnFXejNFYTVWaHBqNXJSZ0JnVwp6NlBHY0YyU3ZpRlY5cng5MWg0TmQzQ2JUVGVhUi95RjYrU2lWTFE2YmpRMmRNcHU2N2tlOEJuTzI5L0luUTA0Ck8wUlJrcEQvU2xZWVpDaXN5Zy9qSXdVdTRFODdzWmRDejh6Zlp6WFBoaEcyUGNJNFhIYXc1TXFIWWduelhmNE8KVG8zQnJjU1ViZk56RTk5TVU1U3A2d1lJaXJKdHJkZU96SXRIdlc5K3dKL2hUSk1MTENYRXp5WEhDQUtteks0dwp2ZXJleVFLUXNUZitnZzg2UVFCQUZRV0ZlWVVZSjgyL2xKR3ZRWTdRM3VFL09VUXRSMjl2WnNLanEram9pZzN2CkpQN0xDU25DRmwrMTc4RzJ3NDlrcDFiUjZraE9XbEtXdDdtdFA0MnAzeGxCSlZjQ1JaUHNwVFBoZDRlMjZrTDQKZ1BXZk83WVB2R2hTMWtydUlldEtlci92cjNyc0hCNzhHZz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K' | base64 -d > "$RUNNER_TEMP/nav-130-delivery.crt.pem"
-        openssl cms -encrypt -aes-256-gcm -binary -in "$RUNNER_TEMP/reader-diagnostics.tar.gz" -outform DER -out protected-reader-output/diagnostics.cms "$RUNNER_TEMP/pt-release-recipient.crt.pem" "$RUNNER_TEMP/nav-130-delivery.crt.pem"
-        test -s protected-reader-output/diagnostics.cms
-    - name: Upload encrypted diagnostics only
-      if: always()
-      uses: actions/upload-artifact@v6
-      with:
-        name: Seasonal-Appearance-141-Encrypted-Diagnostics
-        path: protected-reader-output/diagnostics.cms
-        if-no-files-found: error
-        retention-days: 1
-    - name: Remove private build outputs
-      if: always()
-      run: |
-        rm -rf source "$RUNNER_TEMP/protected-reader-qa" "$RUNNER_TEMP/reader.zip" "$RUNNER_TEMP/reader.key" "$RUNNER_TEMP/reader-patch.log" "$RUNNER_TEMP/reader-compile.log" "$RUNNER_TEMP/reader-diagnostics.tar.gz" "$RUNNER_TEMP/private-envelope.jks"
+      run: |-
+        rm -rf source "$RUNNER_TEMP/pt-account-xp" "$RUNNER_TEMP/pt-account-xp.zip" "$RUNNER_TEMP/pt-account-xp.key" "$RUNNER_TEMP/pt-envelope.key" "$RUNNER_TEMP/private-envelope.jks"
+
+        rm -rf "$RUNNER_TEMP/pt-settings" "$RUNNER_TEMP/pt-settings.zip" "$RUNNER_TEMP/pt-settings.key" PharmaTop-Learning.apk "$RUNNER_TEMP/aligned.apk"
+        rm -rf "$RUNNER_TEMP/pt-v140" "$RUNNER_TEMP/pt-v140.zip" "$RUNNER_TEMP/pt-v140.key"
+
+        rm -f "$RUNNER_TEMP/pt-v140.enc"
+
+        rm -rf "$RUNNER_TEMP/pt-v141" "$RUNNER_TEMP/pt-v141.zip" "$RUNNER_TEMP/pt-v141.key"
+
+        rm -rf "$RUNNER_TEMP/pt-v142-virtual" "$RUNNER_TEMP/pt-v142-virtual.zip" "$RUNNER_TEMP/pt-v142-virtual.key"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - api: 31
+          profile: pixel_2
+          spec: 720x1600:280
+        - api: 31
+          profile: pixel_3
+          spec: 720x1280:260
+
