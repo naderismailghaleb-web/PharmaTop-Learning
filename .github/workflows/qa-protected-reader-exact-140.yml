@@ -223,14 +223,14 @@ jobs:
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/book143.key" "$RUNNER_TEMP/book143.enc" "$RUNNER_TEMP/book143.zip"
         rm -f "$RUNNER_TEMP/book143.key" "$RUNNER_TEMP/book143.enc" "$RUNNER_TEMP/book143-wrapped.bin"
         test "$(sha256sum "$RUNNER_TEMP/book143.zip" | cut -d ' ' -f 1)" = '1db3ef4032467eb4b0fe1c9959a32b3c994c8225d35d99f27519c0d58df75b4f'
-        base64 -d build-support/season-appearance-qa/pdf144.enc.b64 > "$RUNNER_TEMP/pdf144.enc"
-        base64 -d build-support/season-appearance-qa/pdf144-wrapped.bin.b64 > "$RUNNER_TEMP/pdf144-wrapped.bin"
-        test "$(sha256sum "$RUNNER_TEMP/pdf144.enc" | cut -d ' ' -f 1)" = '18d4736caaa1f4161803f326c3f68bcec3bb109f8c9661ce68fb2f92c956ec19'
-        test "$(sha256sum "$RUNNER_TEMP/pdf144-wrapped.bin" | cut -d ' ' -f 1)" = 'c3b32ee248ef8e157127b8d4727db235746a7e9355f345026dcd3072fe597b3b'
+        base64 -d build-support/season-appearance-qa/pdf144-final.enc.b64 > "$RUNNER_TEMP/pdf144.enc"
+        base64 -d build-support/season-appearance-qa/pdf144-final-wrapped.bin.b64 > "$RUNNER_TEMP/pdf144-wrapped.bin"
+        test "$(sha256sum "$RUNNER_TEMP/pdf144.enc" | cut -d ' ' -f 1)" = 'd50ae1a1a06ae3a52282943b830bc008962f371d0ee223a9cfb57510ca3c37ce'
+        test "$(sha256sum "$RUNNER_TEMP/pdf144-wrapped.bin" | cut -d ' ' -f 1)" = '1439db111d649633e90619817d62a67cd647c7e696171c9445894b428c9a148d'
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope unwrap "$KEYSTORE" "$RUNNER_TEMP/pdf144-wrapped.bin" "$RUNNER_TEMP/pdf144.key"
         java -cp "$RUNNER_TEMP" PrivateBuildEnvelope decrypt "$RUNNER_TEMP/pdf144.key" "$RUNNER_TEMP/pdf144.enc" "$RUNNER_TEMP/pdf144.zip"
         rm -f "$RUNNER_TEMP/pdf144.key" "$RUNNER_TEMP/pdf144.enc" "$RUNNER_TEMP/pdf144-wrapped.bin"
-        test "$(sha256sum "$RUNNER_TEMP/pdf144.zip" | cut -d ' ' -f 1)" = 'd063ccac2e1cffe66b1bfae7f3359df4b748577169f859d88279a3ab0bde3678'
+        test "$(sha256sum "$RUNNER_TEMP/pdf144.zip" | cut -d ' ' -f 1)" = '37184bb4927caca673c84931d6d85a5fc83dc8bcd79aaa3f7ef80bc8dcd2b708'
     - name: Extract Android project
       run: |
         unzip -q PharmaTop_Learning_Source.zip -d source
