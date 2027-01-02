@@ -626,6 +626,17 @@ jobs:
                         print('Verified MeSH-only false positive: D050761 generic-api-key')
                         continue
                 except (ValueError,IndexError,KeyError,OSError):pass
+            # Verified exact client-side localStorage name, not a credential; both the source
+            # and its byte-identical Gradle asset copy may be reported.
+            season=(root/'app/src/main/assets/pt-hub/season-client.js').resolve()
+            if (finding.get('RuleID')=='generic-api-key'
+                and (finding.get('StartLine'),finding.get('EndLine'),finding.get('StartColumn'),finding.get('EndColumn'))==(3,3,63,89)
+                and path.name=='season-client.js' and path.parent.name=='pt-hub'
+                and (path==season or path.is_relative_to((root/'app/build').resolve()))
+                and path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest()=='e7a120045cbea8eb1f8f958cc1a2aebeecb5235422d35ab63525be223c405ed8'
+                and path.read_text().splitlines()[2]=="const core=window.ptSeasonCore,root=document.documentElement,KEY='pt-season-schedule-v1';"):
+                print('Exact verified localStorage cache identifier, not a credential')
+                continue
             kept.append(finding)
         pathlib.Path('redacted.json').write_text(json.dumps(kept))
         for finding in kept:
