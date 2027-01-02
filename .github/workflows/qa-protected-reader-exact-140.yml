@@ -630,8 +630,9 @@ jobs:
         pathlib.Path('redacted.json').write_text(json.dumps(kept))
         for finding in kept:
             path=pathlib.Path(finding.get('File',''))
-            if 'draft-catalog' in str(path):
-                print('DRAFT_CATALOG_SCAN_FINDING',finding.get('RuleID'),str(path),finding.get('StartLine'),finding.get('StartColumn'),finding.get('EndColumn'))
+            # Diagnostics contain only rule, basename, positions and file digest. Never print Match or Secret.
+            safe_name=path.name if __import__('re').fullmatch(r'[A-Za-z0-9_.-]{1,120}',path.name) else '<redacted>'
+            print('SCAN_METADATA',finding.get('RuleID'),safe_name,finding.get('StartLine'),finding.get('StartColumn'),finding.get('EndColumn'))
         PY_SCAN
         python3 "$GITHUB_WORKSPACE/source/PharmaTop-Learning/tests/security/classify_gitleaks.py" "$GITHUB_WORKSPACE/source/PharmaTop-Learning" redacted.json
         rm -f redacted.json scanner.log
